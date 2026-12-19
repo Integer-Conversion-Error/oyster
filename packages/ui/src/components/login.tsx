@@ -20,7 +20,7 @@ Login._Button = function _Button({
     <a
       className={cx(
         'flex items-center gap-3 rounded-lg border border-solid border-gray-300 p-2 no-underline',
-        'hover:cursor-pointer hover:bg-gray-100',
+        'hover:cursor-pointer hover:border-primary hover:bg-primary/5',
         'active:bg-gray-200'
       )}
       href={href}
@@ -76,7 +76,11 @@ Login.SlackButton = function SlackButton({ href }: LoginButtonProps) {
 };
 
 Login.Title = function Title({ children }: PropsWithChildren) {
-  return <Text variant="lg">{children}</Text>;
+  return (
+    <Text color="primary" variant="2xl" weight="600">
+      {children}
+    </Text>
+  );
 };
 
 // SVGs

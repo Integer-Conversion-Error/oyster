@@ -55,7 +55,7 @@ export default function OnboardingLandingPage() {
 
       <div className="flex flex-col gap-4">
         <Text variant="2xl" weight="500">
-          Welcome to ColorStack, {firstName}! 🎉
+          Welcome to TurkStack, {firstName}! 🎉
         </Text>
 
         <Text color="gray-500">

@@ -16,24 +16,15 @@ export default function ApplicationLayout() {
 
   return (
     <Public.Content layout="lg">
-      <img
-        alt="ColorStack Workmark"
-        height={30}
-        width={200}
-        src="/images/colorstack-wordmark.png"
-      />
-
-      <Text className="mt-8" variant="2xl">
-        The ColorStack Family Application
+      <Text color="primary" variant="2xl" weight="600">
+        TurkStack Membership Application
       </Text>
 
       {isApplicationOpen ? (
         <Outlet />
       ) : (
         <Text>
-          Unfortunately, our application is temporarily closed as we review
-          exising applications. Please check back in the upcoming days/weeks for
-          the opportunity to apply to ColorStack!
+          Applications are temporarily closed. Please check back soon.
         </Text>
       )}
     </Public.Content>

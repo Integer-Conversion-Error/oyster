@@ -33,7 +33,7 @@ export const links: LinksFunction = () => {
 
 export const meta: MetaFunction = () => {
   return buildMeta({
-    description: `Your home for all things ColorStack membership. Manage your profile and more!`,
+    description: `Your home for all things TurkStack membership. Manage your profile and more!`,
     title: 'Member Profile',
   });
 };
@@ -69,6 +69,7 @@ export default function App() {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
+        <meta name="theme-color" content="#8b1023" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <Meta />
         <Links />
@@ -140,6 +141,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
+        <meta name="theme-color" content="#8b1023" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <Meta />
         <Links />

@@ -28,7 +28,7 @@ Email.Button = function EmailButton({ children, href }: EmailButtonProps) {
     <Button
       href={href}
       style={{
-        backgroundColor: '#348e87',
+        backgroundColor: '#8b1023',
         borderRadius: 100,
         color: 'white',
         cursor: 'pointer',
@@ -86,7 +86,7 @@ Email.Link = function EmailLink({
     <Link
       href={href}
       style={{
-        color: '#348e87',
+        color: '#8b1023',
         fontWeight,
         textDecoration: 'underline',
       }}
@@ -100,8 +100,7 @@ Email.Main = function EmailMain({ children }: PropsWithChildren) {
   return (
     <Section
       style={{
-        backgroundColor: 'white',
-        backgroundImage: `url(https://app.colorstack.io/images/colorstack-background.png)`,
+        backgroundColor: '#8b1023',
         width: '100%',
       }}
     >
@@ -117,12 +116,16 @@ Email.Main = function EmailMain({ children }: PropsWithChildren) {
           padding: 16,
         }}
       >
-        <Img
-          alt="ColorStack Wordmark"
-          src="https://app.colorstack.io/images/colorstack-wordmark.png"
-          style={{ marginBottom: 24 }}
-          width={160}
-        />
+        <Text
+          style={{
+            color: '#8b1023',
+            fontSize: 24,
+            fontWeight: 700,
+            margin: '0 0 24px',
+          }}
+        >
+          TurkStack
+        </Text>
         {children}
       </Container>
     </Section>

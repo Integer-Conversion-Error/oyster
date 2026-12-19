@@ -12,9 +12,9 @@ export const tailwindConfig = {
     extend: {
       colors: {
         error: colors.red[600],
-        gold: '#fdb532',
-        'gold-100': '#fff7ea',
-        primary: '#348e87',
+        gold: '#8b1023',
+        'gold-100': '#fff1f2',
+        primary: '#8b1023',
         success: colors.green[600],
         warning: colors.yellow[400],
       },

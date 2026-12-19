@@ -88,7 +88,7 @@ export default function ProfileLayout() {
     <Dashboard>
       <Dashboard.Sidebar>
         <div className="mb-8 flex w-full items-center justify-between">
-          <Dashboard.ColorStackLogo />
+          <Dashboard.Logo />
           <Dashboard.CloseMenuButton />
         </div>
 

@@ -59,15 +59,10 @@ Dashboard.CloseMenuButton = function CloseMenuButton() {
   );
 };
 
-Dashboard.ColorStackLogo = function ColorStackLogo() {
+Dashboard.Logo = function Logo() {
   return (
-    <Link to="/">
-      <img
-        alt="ColorStack Wordmark"
-        height={21}
-        src="/images/colorstack-wordmark.png"
-        width={140}
-      />
+    <Link className="text-2xl font-bold tracking-tight text-primary" to="/">
+      TurkStack
     </Link>
   );
 };
@@ -220,7 +215,7 @@ Dashboard.Sidebar = function Sidebar({ children }: PropsWithChildren) {
   return (
     <aside
       className={cx(
-        'fixed left-0 h-screen w-[240px] flex-col items-start gap-4 overflow-auto border-r border-r-gray-200 p-6',
+        'fixed left-0 h-screen w-[240px] flex-col items-start gap-4 overflow-auto border-r border-r-gray-200 bg-white p-6',
         'md:flex',
         open
           ? 'z-10 flex w-[calc(100%-4rem)] animate-[slide-from-left_300ms] bg-white md:hidden'

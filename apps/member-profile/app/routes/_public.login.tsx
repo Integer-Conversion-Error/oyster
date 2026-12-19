@@ -9,7 +9,7 @@ export async function loader() {
 export default function LoginLayout() {
   return (
     <Public.Content>
-      <Login.Title>ColorStack Profile</Login.Title>
+      <Login.Title>TurkStack Profile</Login.Title>
       <Outlet />
     </Public.Content>
   );

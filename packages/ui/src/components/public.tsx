@@ -15,10 +15,9 @@ Public.Content = function Content({
   return (
     <section
       className={cx(
-        'mx-auto flex max-w-full flex-col gap-4 rounded-lg bg-white',
-        `sm:border sm:border-gray-200`,
+        'mx-auto flex w-full max-w-full flex-col gap-4 rounded-xl bg-white p-5 shadow-xl',
         '@container',
-        layout === 'lg' ? 'sm:max-w-[600px] sm:p-6' : 'sm:max-w-[400px] sm:p-4'
+        layout === 'lg' ? 'sm:max-w-[600px] sm:p-6' : 'sm:max-w-[400px] sm:p-7'
       )}
     >
       {children}
@@ -28,12 +27,7 @@ Public.Content = function Content({
 
 Public.Layout = function Layout({ children }: PropsWithChildren) {
   return (
-    <main
-      className={cx(
-        'min-h-screen w-screen bg-[url(/images/colorstack-background.png)] p-4',
-        'sm:p-8'
-      )}
-    >
+    <main className="grid min-h-screen grid-cols-1 place-items-center bg-primary p-4 sm:p-8">
       {children}
     </main>
   );

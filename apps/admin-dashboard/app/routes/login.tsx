@@ -21,7 +21,7 @@ export default function LoginLayout() {
   return (
     <Public.Layout>
       <Public.Content>
-        <Login.Title>ColorStack Admin Dashboard</Login.Title>
+        <Login.Title>TurkStack Admin Dashboard</Login.Title>
         <Outlet />
       </Public.Content>
     </Public.Layout>

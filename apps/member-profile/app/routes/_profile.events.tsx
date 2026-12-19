@@ -226,9 +226,7 @@ function PastEventItem({
 // Helpers
 
 function EventBackground() {
-  return (
-    <div className="h-24 w-full rounded-[inherit] bg-[url(/images/colorstack-background.png)] bg-contain" />
-  );
+  return <div className="h-24 w-full rounded-[inherit] bg-primary" />;
 }
 
 function EventCard({ children }: PropsWithChildren) {

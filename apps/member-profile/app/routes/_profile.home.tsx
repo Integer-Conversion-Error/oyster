@@ -255,7 +255,12 @@ export default function HomeLayout() {
           {flags.slack_activity && <ActiveStatusCard />}
 
           <div className="gap-[inherit] @container">
-            <div className="grid grid-cols-1 gap-[inherit] @[420px]:grid-cols-2">
+            <div
+              className={cx(
+                'grid grid-cols-1 gap-[inherit]',
+                flags.slack ? '@[420px]:grid-cols-2' : '@[560px]:grid-cols-3'
+              )}
+            >
               <MemberNumberCard />
               <TotalCommunityMemberCard />
               <EventsAttendedCard />
