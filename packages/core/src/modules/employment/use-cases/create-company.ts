@@ -17,7 +17,9 @@ export async function createCompany({
 }: Omit<AdminCreateCompanyInput, 'resumeBookIds'>): Promise<
   Result<{ id: string }, object>
 > {
-  if (linkedinSlug && isApifyConfigured()) {
+  const apifyConfigured = await isApifyConfigured();
+
+  if (linkedinSlug && apifyConfigured) {
     try {
       return await createCompanyFromLinkedIn(linkedinSlug);
     } catch {
@@ -31,7 +33,7 @@ export async function createCompany({
     }
   }
 
-  if (linkedinSlug && !isApifyConfigured() && (!name || !domain)) {
+  if (linkedinSlug && !apifyConfigured && (!name || !domain)) {
     return fail<{ id: string }, object>({
       code: 400,
       error:

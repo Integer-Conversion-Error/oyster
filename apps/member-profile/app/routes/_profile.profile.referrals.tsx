@@ -155,7 +155,7 @@ export default function Referrals() {
             <ProfileDescription>
               You can refer your friends to join ColorStack! When they apply
               using your referral, they'll have a better chance of getting
-              accepted. You'll also earn points for each successful referral!
+              accepted.
             </ProfileDescription>
 
             <Button.Slot fill>

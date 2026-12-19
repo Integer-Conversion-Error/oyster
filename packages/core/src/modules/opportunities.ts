@@ -20,6 +20,7 @@ import { getPageContent } from '@/infrastructure/puppeteer';
 import { redis } from '@/infrastructure/redis';
 import { reportException } from '@/infrastructure/sentry';
 import { saveCompanyIfNecessary } from '@/modules/employment/use-cases/save-company-if-necessary';
+import { isFeatureFlagEnabled } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { STUDENT_PROFILE_URL } from '@/shared/env';
 import { ACCENT_COLORS, type AccentColor } from '@/shared/utils/color';
 import { fail, type Result, success } from '@/shared/utils/core';
@@ -108,6 +109,9 @@ export async function addOpportunity({
     })
     .returning('id')
     .executeTakeFirstOrThrow();
+
+  if (!(await isFeatureFlagEnabled('opportunity_ai')))
+    return success(opportunity);
 
   let websiteContent = '';
 
@@ -613,6 +617,8 @@ export async function editOpportunity(
       .updateTable('opportunities')
       .set({
         companyId,
+        // A completed manual edit is ready to publish even without AI.
+        refinedAt: (eb) => eb.fn.coalesce('refinedAt', eb.val(new Date())),
         description: input.description,
         expiresAt: input.expiresAt,
         title: input.title,

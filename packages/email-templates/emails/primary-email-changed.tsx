@@ -7,7 +7,12 @@ export function PrimaryEmailChangedEmail({
   firstName,
   newEmail,
   previousEmail,
-}: EmailTemplateData<'primary-email-changed'>) {
+  slack,
+  mailchimp,
+}: EmailTemplateData<'primary-email-changed'> & {
+  slack?: boolean;
+  mailchimp?: boolean;
+}) {
   return (
     <Email.Template>
       <Email.Preview>
@@ -19,23 +24,28 @@ export function PrimaryEmailChangedEmail({
 
         <Email.Text>
           Your ColorStack primary email has changed from <b>{previousEmail}</b>{' '}
-          to <b>{newEmail}</b>. A couple notes on this change:
+          to <b>{newEmail}</b>.
         </Email.Text>
 
         <ul>
-          <li>
-            <Email.Text>
-              You can expect future weekly newsletters to be sent to{' '}
-              <b>{newEmail}</b>.
-            </Email.Text>
-          </li>
+          {mailchimp && (
+            <li>
+              <Email.Text>
+                You can expect future weekly newsletters to be sent to{' '}
+                <b>{newEmail}</b>.
+              </Email.Text>
+            </li>
+          )}
 
-          <li>
-            <Email.Text>
-              We've also updated your Slack account to use <b>{newEmail}</b>, so
-              you should see an email from Slack notifying you of this update.
-            </Email.Text>
-          </li>
+          {slack && (
+            <li>
+              <Email.Text>
+                We've also updated your Slack account to use <b>{newEmail}</b>,
+                so you should see an email from Slack notifying you of this
+                update.
+              </Email.Text>
+            </li>
+          )}
         </ul>
 
         <Email.Text>

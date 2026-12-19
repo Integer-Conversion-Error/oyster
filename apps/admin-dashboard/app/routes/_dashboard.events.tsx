@@ -10,6 +10,7 @@ import {
 
 import { ListSearchParams } from '@oyster/core/admin-dashboard/ui';
 import { listEvents } from '@oyster/core/events';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { type Event, EventType } from '@oyster/types';
 import {
   Dashboard,
@@ -105,6 +106,8 @@ export default function EventsPage() {
 }
 
 function EventsMenuDropdown() {
+  const flags = useFeatures();
+
   return (
     <Dropdown.Root>
       <Dropdown.Trigger>
@@ -123,11 +126,13 @@ function EventsMenuDropdown() {
               <Plus /> Create Event
             </Link>
           </Dropdown.Item>
-          <Dropdown.Item>
-            <Link to={Route['/events/sync-airmeet-event']}>
-              <RefreshCw /> Sync Airmeet Event
-            </Link>
-          </Dropdown.Item>
+          {flags.airmeet && (
+            <Dropdown.Item>
+              <Link to={Route['/events/sync-airmeet-event']}>
+                <RefreshCw /> Sync Airmeet Event
+              </Link>
+            </Dropdown.Item>
+          )}
         </Dropdown.List>
       </Dropdown>
     </Dropdown.Root>

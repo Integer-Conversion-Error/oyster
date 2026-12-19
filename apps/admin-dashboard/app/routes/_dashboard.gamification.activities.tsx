@@ -7,6 +7,7 @@ import {
   useLoaderData,
 } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { listActivities } from '@oyster/core/gamification';
 import {
   Dashboard,
@@ -158,3 +159,5 @@ function ActivitiesTableDropdown({ id }: ActivityInView) {
 export function ErrorBoundary() {
   return <></>;
 }
+
+export const unstable_middleware = featureMiddleware('points_page');

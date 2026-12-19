@@ -12,11 +12,12 @@ export async function onMemberRemoved({
   sendViolationEmail,
   slackId,
 }: GetBullJobData<'student.removed'>) {
-  job('airtable.record.delete', {
-    airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
-    airtableRecordId: airtableId,
-    airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
-  });
+  if (airtableId)
+    job('airtable.record.delete', {
+      airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
+      airtableRecordId: airtableId,
+      airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
+    });
 
   job('mailchimp.remove', {
     email,

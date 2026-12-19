@@ -20,6 +20,7 @@ import {
   CompanyNameField,
   CompanyResumeBooksField,
 } from '@oyster/core/employment/ui';
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 import {
   listResumeBooks,
   updateCompanyResumeBookSponsorships,
@@ -42,13 +43,16 @@ import {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await ensureUserAuthenticated(request);
+  const enabled = await isFeatureFlagEnabled('resume_books');
 
-  const resumeBooks = await listResumeBooks({
-    select: ['id', 'name'],
-  });
+  const resumeBooks = enabled
+    ? await listResumeBooks({
+        select: ['id', 'name'],
+      })
+    : null;
 
   return {
-    apifyConfigured: isApifyConfigured(),
+    apifyConfigured: await isApifyConfigured(),
     resumeBooks,
   };
 }
@@ -85,7 +89,7 @@ export async function action({ request }: ActionFunctionArgs) {
     return data({ error: createResult.error }, { status: createResult.code });
   }
 
-  if (resumeBookIds.length) {
+  if (resumeBookIds.length && (await isFeatureFlagEnabled('resume_books'))) {
     const sponsorshipResult = await updateCompanyResumeBookSponsorships({
       companyId: createResult.data.id,
       resumeBookIds,
@@ -138,10 +142,12 @@ export default function CreateCompanyPage() {
         <CompanyNameField error={errors.name} />
         <CompanyDomainField error={errors.domain} />
         <CompanyImageUrlField error={errors.imageUrl} />
-        <CompanyResumeBooksField
-          error={errors.resumeBookIds}
-          resumeBooks={resumeBooks}
-        />
+        {resumeBooks && (
+          <CompanyResumeBooksField
+            error={errors.resumeBookIds}
+            resumeBooks={resumeBooks}
+          />
+        )}
 
         <ErrorMessage>{error}</ErrorMessage>
 

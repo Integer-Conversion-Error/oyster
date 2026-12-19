@@ -2,6 +2,8 @@ import { isIP } from 'is-ip';
 import Mixpanel from 'mixpanel';
 import UserAgentParser from 'ua-parser-js';
 
+import { isFeatureFlagEnabled } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
+
 // Environment Variables
 
 const MIXPANEL_TOKEN = process.env.MIXPANEL_TOKEN;
@@ -130,14 +132,17 @@ export type TrackInput<Event extends keyof MixpanelEvent> = {
   user?: string;
 };
 
-export function track<Event extends keyof MixpanelEvent>({
+export async function track<Event extends keyof MixpanelEvent>({
   application = 'Member Profile',
   event,
   properties,
   request,
   user,
 }: TrackInput<Event>) {
-  if (!mixpanel) {
+  if (
+    !mixpanel ||
+    !(await isFeatureFlagEnabled('mixpanel').catch(() => false))
+  ) {
     return;
   }
 
@@ -179,8 +184,11 @@ type MixpanelProfile = {
   ip: string | null;
 };
 
-export function setMixpanelProfile(id: string, profile: MixpanelProfile) {
-  if (!mixpanel) {
+export async function setMixpanelProfile(id: string, profile: MixpanelProfile) {
+  if (
+    !mixpanel ||
+    !(await isFeatureFlagEnabled('mixpanel').catch(() => false))
+  ) {
     return;
   }
 

@@ -2,6 +2,7 @@ import { db } from '@oyster/db';
 
 import { job } from '@/infrastructure/bull';
 import { type GetBullJobData } from '@/infrastructure/bull.types';
+import { isFeatureFlagEnabled } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { getSlackUserByEmail } from '@/modules/slack/services/slack-user.service';
 
 type BackfillEngagementRecordsInput =
@@ -26,7 +27,9 @@ export async function backfillEngagementRecords(
   // then we'll try to find it by their email address, then update the
   // student record. Then, we'll look for any unlinked messages with that
   // ID.
-  if (!slackId) {
+  const slackEnabled = await isFeatureFlagEnabled('slack');
+
+  if (slackEnabled && !slackId) {
     const user = await getSlackUserByEmail(email);
 
     if (user) {
@@ -42,19 +45,23 @@ export async function backfillEngagementRecords(
       .where('email', 'ilike', email)
       .execute(),
 
-    db
-      .selectFrom('slackMessages')
-      .select(['channelId', 'id'])
-      .where('studentId', 'is', null)
-      .where('userId', '=', slackId)
-      .execute(),
+    !slackEnabled
+      ? []
+      : db
+          .selectFrom('slackMessages')
+          .select(['channelId', 'id'])
+          .where('studentId', 'is', null)
+          .where('userId', '=', slackId)
+          .execute(),
 
-    db
-      .selectFrom('slackReactions')
-      .select(['channelId', 'messageId', 'reaction', 'userId'])
-      .where('studentId', 'is', null)
-      .where('userId', '=', slackId)
-      .execute(),
+    !slackEnabled
+      ? []
+      : db
+          .selectFrom('slackReactions')
+          .select(['channelId', 'messageId', 'reaction', 'userId'])
+          .where('studentId', 'is', null)
+          .where('userId', '=', slackId)
+          .execute(),
   ]);
 
   await db.transaction().execute(async (trx) => {

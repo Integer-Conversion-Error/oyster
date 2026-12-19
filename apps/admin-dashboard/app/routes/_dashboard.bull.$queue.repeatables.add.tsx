@@ -10,6 +10,7 @@ import {
 } from 'react-router';
 import { z } from 'zod';
 
+import { isJobEnabled } from '@oyster/core/bull';
 import {
   Button,
   ErrorMessage,
@@ -58,6 +59,8 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   const { name, pattern } = result.data;
 
+  if (!(await isJobEnabled(name)))
+    throw new Response('Feature disabled', { status: 404 });
   await queue.add(name, undefined, {
     repeat: {
       pattern,

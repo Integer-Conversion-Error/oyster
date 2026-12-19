@@ -22,6 +22,7 @@ import {
   CompanyNameField,
   CompanyResumeBooksField,
 } from '@oyster/core/employment/ui';
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 import {
   listResumeBooks,
   updateCompanyResumeBookSponsorships,
@@ -45,6 +46,7 @@ import {
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
   await ensureUserAuthenticated(request);
+  const enabled = await isFeatureFlagEnabled('resume_books');
 
   const companyId = params.id as string;
 
@@ -54,15 +56,19 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       where: { id: companyId },
     }),
 
-    listResumeBooks({
-      select: ['id', 'name'],
-    }),
+    enabled
+      ? listResumeBooks({
+          select: ['id', 'name'],
+        })
+      : null,
 
-    db
-      .selectFrom('resumeBookSponsors')
-      .select(['resumeBookId'])
-      .where('companyId', '=', companyId)
-      .execute(),
+    enabled
+      ? db
+          .selectFrom('resumeBookSponsors')
+          .select(['resumeBookId'])
+          .where('companyId', '=', companyId)
+          .execute()
+      : [],
   ]);
 
   if (!company) {
@@ -70,7 +76,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   }
 
   return {
-    apifyConfigured: isApifyConfigured(),
+    apifyConfigured: await isApifyConfigured(),
     company,
     resumeBookIds: sponsorships.map((sponsorship) => sponsorship.resumeBookId),
     resumeBooks,
@@ -98,16 +104,18 @@ export async function action({ params, request }: ActionFunctionArgs) {
     return data({ error: updateResult.error }, { status: updateResult.code });
   }
 
-  const sponsorshipResult = await updateCompanyResumeBookSponsorships({
-    companyId,
-    resumeBookIds,
-  });
+  if (await isFeatureFlagEnabled('resume_books')) {
+    const sponsorshipResult = await updateCompanyResumeBookSponsorships({
+      companyId,
+      resumeBookIds,
+    });
 
-  if (!sponsorshipResult.ok) {
-    return data(
-      { error: sponsorshipResult.error },
-      { status: sponsorshipResult.code }
-    );
+    if (!sponsorshipResult.ok) {
+      return data(
+        { error: sponsorshipResult.error },
+        { status: sponsorshipResult.code }
+      );
+    }
   }
 
   toast(session, {
@@ -158,11 +166,13 @@ export default function EditCompanyPage() {
             Apify is not configured. Use Logo URL to set the logo manually.
           </Text>
         )}
-        <CompanyResumeBooksField
-          defaultValue={resumeBookIds}
-          error={errors.resumeBookIds}
-          resumeBooks={resumeBooks}
-        />
+        {resumeBooks && (
+          <CompanyResumeBooksField
+            defaultValue={resumeBookIds}
+            error={errors.resumeBookIds}
+            resumeBooks={resumeBooks}
+          />
+        )}
 
         <ErrorMessage>{error}</ErrorMessage>
 

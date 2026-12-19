@@ -21,6 +21,7 @@ import {
   useLoaderData,
 } from 'react-router';
 
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { isFeatureFlagEnabled } from '@oyster/core/member-profile/server';
 import { getResumeBook } from '@oyster/core/resume-books';
 import { db } from '@oyster/db';
@@ -39,19 +40,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   // completed the onboarding process.
   await ensureUserOnboarded(session);
 
-  const [resumeBook, isPointsPageEnabled] = await Promise.all([
-    getResumeBook({
-      select: ['resumeBooks.id'],
-      where: {
-        hidden: false,
-        status: 'active',
-      },
-    }),
-    isFeatureFlagEnabled('points_page'),
-  ]);
+  const resumeBook = (await isFeatureFlagEnabled('resume_books'))
+    ? await getResumeBook({
+        select: ['resumeBooks.id'],
+        where: {
+          hidden: false,
+          status: 'active',
+        },
+      })
+    : null;
 
   return {
-    isPointsPageEnabled,
     resumeBook,
   };
 }
@@ -82,7 +81,8 @@ async function ensureUserOnboarded(session: Session) {
 // TIME MODAL" TOO.
 
 export default function ProfileLayout() {
-  const { isPointsPageEnabled, resumeBook } = useLoaderData<typeof loader>();
+  const flags = useFeatures();
+  const { resumeBook } = useLoaderData<typeof loader>();
 
   return (
     <Dashboard>
@@ -126,12 +126,14 @@ export default function ProfileLayout() {
               pathname={Route['/opportunities']}
               prefetch="intent"
             />
-            <Dashboard.NavigationLink
-              icon={<DollarSign />}
-              label="Offers"
-              pathname={Route['/offers']}
-              prefetch="intent"
-            />
+            {flags.compensation && (
+              <Dashboard.NavigationLink
+                icon={<DollarSign />}
+                label="Offers"
+                pathname={Route['/offers']}
+                prefetch="intent"
+              />
+            )}
             <Dashboard.NavigationLink
               icon={<Briefcase />}
               label="Companies"
@@ -144,13 +146,15 @@ export default function ProfileLayout() {
               pathname={Route['/resources']}
               prefetch="intent"
             />
-            <Dashboard.NavigationLink
-              icon={<Users />}
-              label="Peer Help"
-              pathname={Route['/peer-help']}
-              prefetch="intent"
-            />
-            {isPointsPageEnabled && (
+            {flags.peer_help && (
+              <Dashboard.NavigationLink
+                icon={<Users />}
+                label="Peer Help"
+                pathname={Route['/peer-help']}
+                prefetch="intent"
+              />
+            )}
+            {flags.points_page && (
               <Dashboard.NavigationLink
                 icon={<Award />}
                 label="Points"
@@ -164,18 +168,22 @@ export default function ProfileLayout() {
               pathname={Route['/events']}
               prefetch="intent"
             />
-            <Dashboard.NavigationLink
-              icon={<MessageCircle />}
-              label="Ask AI"
-              pathname={Route['/ask-ai']}
-              prefetch="intent"
-            />
-            <Dashboard.NavigationLink
-              icon={<FileText />}
-              label="Resume Review"
-              pathname={Route['/resume/review']}
-              prefetch="intent"
-            />
+            {flags.chatbot && (
+              <Dashboard.NavigationLink
+                icon={<MessageCircle />}
+                label="Ask AI"
+                pathname={Route['/ask-ai']}
+                prefetch="intent"
+              />
+            )}
+            {flags.resume_review && (
+              <Dashboard.NavigationLink
+                icon={<FileText />}
+                label="Resume Review"
+                pathname={Route['/resume/review']}
+                prefetch="intent"
+              />
+            )}
             <Dashboard.NavigationLink
               icon={<User />}
               label="Profile"

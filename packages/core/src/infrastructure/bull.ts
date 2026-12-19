@@ -9,6 +9,8 @@ import {
 } from '@/infrastructure/bull.types';
 import { redis } from '@/infrastructure/redis';
 import { reportException } from '@/infrastructure/sentry';
+import { jobFeatures } from '@/modules/feature-flags/job-features';
+import { getFeatures } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { ZodParseError } from '@/shared/errors';
 
 // Environment Variables
@@ -86,6 +88,31 @@ export function job<JobName extends BullJob['name']>(
   data: GetBullJobData<JobName>,
   options?: JobsOptions
 ): void {
+  enqueue(name, data, options).catch((e) => reportException(e));
+}
+
+export async function isJobEnabled(name: string, data?: unknown) {
+  if (
+    name === 'notification.email.send' &&
+    data &&
+    typeof data === 'object' &&
+    'name' in data &&
+    data.name === 'resume-submitted'
+  ) {
+    return (await getFeatures()).resume_books;
+  }
+
+  const required = jobFeatures(name);
+
+  if (!required.length) return true;
+  const flags = await getFeatures();
+
+  return required.every((flag) => flags[flag]);
+}
+
+async function enqueue(name: string, data: unknown, options?: JobsOptions) {
+  if (!(await isJobEnabled(name, data))) return;
+
   const result = BullJob.safeParse({
     data,
     name,
@@ -102,7 +129,7 @@ export function job<JobName extends BullJob['name']>(
   const queueName = job.name.split('.')[0];
   const queue = getQueue(queueName);
 
-  queue.add(job.name, job.data, options).catch((e) => reportException(e));
+  await queue.add(job.name, job.data, options);
 }
 
 /**
@@ -165,6 +192,8 @@ export function registerWorker<Schema extends ZodType>(
   const worker = new Worker(
     name,
     async function handle(input) {
+      // A queued or recurring job can predate a flag change.
+      if (!(await isJobEnabled(input.name, input.data))) return;
       const result = schema.safeParse({
         data: input.data,
         name: input.name,

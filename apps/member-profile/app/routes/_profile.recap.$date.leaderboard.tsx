@@ -1,5 +1,6 @@
 import { type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { getPointsLeaderboard } from '@oyster/core/gamification';
 
 import { getDateRange, Recap } from '@/routes/_profile.recap.$date';
@@ -66,3 +67,5 @@ function LeaderboardItemLabel({ points }: { points: number }) {
     </Leaderboard.ItemLabel>
   );
 }
+
+export const unstable_middleware = featureMiddleware('points_page');

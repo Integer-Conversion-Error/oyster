@@ -7,6 +7,7 @@ import {
   AIRTABLE_FAMILY_BASE_ID,
   AIRTABLE_MEMBERS_TABLE_ID,
 } from '@/modules/airtable';
+import { isFeatureFlagEnabled } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import {
   getSlackUserByEmail,
   updateSlackEmail,
@@ -35,25 +36,27 @@ export async function onPrimaryEmailChanged({
     });
   }
 
-  await updateEmailOnSlack({
-    email: student.newEmail,
-    previousEmail,
-    slackId: student.slackId,
-  });
+  if (await isFeatureFlagEnabled('slack'))
+    await updateEmailOnSlack({
+      email: student.newEmail,
+      previousEmail,
+      slackId: student.slackId,
+    });
 
   job('mailchimp.update', {
     email: student.newEmail,
     id: previousEmail,
   });
 
-  job('airtable.record.update', {
-    airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
-    airtableRecordId: student.airtableId!,
-    airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
-    data: {
-      Email: student.newEmail,
-    },
-  });
+  if (student.airtableId)
+    job('airtable.record.update', {
+      airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
+      airtableRecordId: student.airtableId,
+      airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
+      data: {
+        Email: student.newEmail,
+      },
+    });
 
   const data = {
     firstName: student.firstName,

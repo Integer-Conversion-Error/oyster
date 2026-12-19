@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { isFeatureFlagEnabled } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { ColorStackError } from '@/shared/errors';
 import { RateLimiter } from '@/shared/utils/rate-limiter';
 import { extractZodErrorMessage } from '@/shared/utils/zod';
@@ -8,8 +9,8 @@ import { extractZodErrorMessage } from '@/shared/utils/zod';
 
 const APIFY_API_TOKEN = process.env.APIFY_API_TOKEN as string;
 
-export function isApifyConfigured() {
-  return !!APIFY_API_TOKEN;
+export async function isApifyConfigured() {
+  return !!APIFY_API_TOKEN && (await isFeatureFlagEnabled('apify'));
 }
 
 // Rate Limiter
@@ -43,6 +44,8 @@ type RunActorInput =
  * @returns Promise resolving to the dataset.
  */
 export async function runActor({ actorId, body }: RunActorInput) {
+  if (!(await isApifyConfigured())) return [];
+
   return rateLimiter.doWhenAvailable(async () => {
     const datasetId = await startRun({ actorId, body });
     const dataset = await getDataset(datasetId);

@@ -11,6 +11,11 @@ import {
 } from 'react-router';
 
 import { listCompanyReviews } from '@oyster/core/employment/server';
+import {
+  featureMiddleware,
+  isFeatureFlagEnabled,
+} from '@oyster/core/feature-flags';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { listMembersInDirectory } from '@oyster/core/member-profile/server';
 import { track } from '@oyster/core/mixpanel';
 import { listResources } from '@oyster/core/resources/server';
@@ -48,15 +53,17 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     reviews,
     { totalCount: totalResources },
   ] = await Promise.all([
-    listSlackMessages({
-      pagination: { page: 1, limit: 10 },
-      where: {
-        channelId: ENV.SLACK_ANNOUNCEMENTS_CHANNEL_ID,
-        threadId: null,
-        sentAfter: startOfWeek,
-        sentBefore: endOfWeek,
-      },
-    }),
+    !(await isFeatureFlagEnabled('slack'))
+      ? []
+      : listSlackMessages({
+          pagination: { page: 1, limit: 10 },
+          where: {
+            channelId: ENV.SLACK_ANNOUNCEMENTS_CHANNEL_ID,
+            threadId: null,
+            sentAfter: startOfWeek,
+            sentBefore: endOfWeek,
+          },
+        }),
 
     listMembersInDirectory({
       limit: 1,
@@ -135,6 +142,7 @@ export function getDateRange(date: unknown) {
 }
 
 export default function WeekInReviewLayout() {
+  const flags = useFeatures();
   const {
     dateRange,
     totalAnnouncements,
@@ -152,13 +160,17 @@ export default function WeekInReviewLayout() {
 
       <nav>
         <ul className="flex flex-wrap gap-x-4 gap-y-2">
-          <RecapNavigationItem to="/recap/:date/leaderboard">
-            Leaderboard
-          </RecapNavigationItem>
+          {flags.points_page && (
+            <RecapNavigationItem to="/recap/:date/leaderboard">
+              Leaderboard
+            </RecapNavigationItem>
+          )}
 
-          <RecapNavigationItem to="/recap/:date/announcements">
-            Announcements ({totalAnnouncements})
-          </RecapNavigationItem>
+          {flags.slack && (
+            <RecapNavigationItem to="/recap/:date/announcements">
+              Announcements ({totalAnnouncements})
+            </RecapNavigationItem>
+          )}
 
           <RecapNavigationItem to="/recap/:date/resources">
             Resources ({totalResources})
@@ -226,3 +238,5 @@ Recap.Header = function Header({ children }: PropsWithChildren) {
 Recap.Title = function Title({ children }: PropsWithChildren) {
   return <Text variant="xl">{children}</Text>;
 };
+
+export const unstable_middleware = featureMiddleware('community_recaps');

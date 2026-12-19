@@ -1,6 +1,7 @@
 import { ArrowRight } from 'react-feather';
 import { Link, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { db } from '@oyster/db';
 import { Button, Text } from '@oyster/ui';
 
@@ -20,19 +21,24 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export default function OnboardingLandingPage() {
+  const flags = useFeatures();
   const { firstName } = useLoaderData<typeof loader>();
 
   return (
     <div className="flex flex-col items-center gap-8 text-center">
       <ul className="flex snap-x snap-mandatory gap-4 overflow-auto px-2 py-4">
-        <OnboardingImage
-          alt="Peer Help"
-          src="/images/onboarding-peer-help.png"
-        />
-        <OnboardingImage
-          alt="Offer Database"
-          src="/images/onboarding-offers.png"
-        />
+        {flags.peer_help && (
+          <OnboardingImage
+            alt="Peer Help"
+            src="/images/onboarding-peer-help.png"
+          />
+        )}
+        {flags.compensation && (
+          <OnboardingImage
+            alt="Offer Database"
+            src="/images/onboarding-offers.png"
+          />
+        )}
         <OnboardingImage
           alt="Member Directory"
           src="/images/onboarding-directory.png"
@@ -41,7 +47,9 @@ export default function OnboardingLandingPage() {
           alt="Companies"
           src="/images/onboarding-companies.png"
         />
-        <OnboardingImage alt="Ask AI" src="/images/onboarding-ask-ai.png" />
+        {flags.chatbot && (
+          <OnboardingImage alt="Ask AI" src="/images/onboarding-ask-ai.png" />
+        )}
         <OnboardingImage alt="Events" src="/images/onboarding-events.png" />
       </ul>
 
@@ -52,8 +60,8 @@ export default function OnboardingLandingPage() {
 
         <Text color="gray-500">
           We just need a few more details to get you access to the Member
-          Profile and our Slack workspace. This should only take about 5
-          minutes!
+          Profile{flags.slack && ' and our Slack workspace'}. This should only
+          take about 5 minutes!
         </Text>
       </div>
 

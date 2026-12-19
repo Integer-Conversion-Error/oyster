@@ -1,5 +1,6 @@
 import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 import {
   getGoogleAuthUri,
   getSlackAuthUri,
@@ -18,10 +19,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     context: 'student_login',
   });
 
-  const slackAuthUri = getSlackAuthUri({
-    clientRedirectUrl: `${ENV.STUDENT_PROFILE_URL}/login/oauth`,
-    context: 'student_login',
-  });
+  const slackAuthUri =
+    (await isFeatureFlagEnabled('slack')) &&
+    getSlackAuthUri({
+      clientRedirectUrl: `${ENV.STUDENT_PROFILE_URL}/login/oauth`,
+      context: 'student_login',
+    });
 
   // When a user tries to login via third-party, we'll need to display an error
   // message if they aren't properly authenticated or authorized.

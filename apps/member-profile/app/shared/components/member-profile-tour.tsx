@@ -13,6 +13,7 @@ import {
 } from 'react-feather';
 import { Link, useSearchParams } from 'react-router';
 
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { Modal, Text, useWindowSize } from '@oyster/ui';
 
 import { EmptyState } from '@/shared/components/empty-state';
@@ -49,6 +50,7 @@ function ConfettiEffect() {
 }
 
 function FirstTimeModal() {
+  const flags = useFeatures();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -87,17 +89,19 @@ function FirstTimeModal() {
           to={Route['/directory']}
         />
         <FirstTimeListItem
-          description="A list of opportunities that ColorStack members have posted in our Slack workspace."
+          description="Opportunities shared by members of the community."
           icon={<Layers />}
           label="Opportunities"
           to={Route['/opportunities']}
         />
-        <FirstTimeListItem
-          description="A job offer database based on real internship/full-time offers from ColorStack members."
-          icon={<DollarSign />}
-          label="Offers"
-          to={Route['/offers']}
-        />
+        {flags.compensation && (
+          <FirstTimeListItem
+            description="A job offer database based on real internship/full-time offers from ColorStack members."
+            icon={<DollarSign />}
+            label="Offers"
+            to={Route['/offers']}
+          />
+        )}
         <FirstTimeListItem
           description="Discover where ColorStack members are working and read first-hand reviews of their experiences."
           icon={<Briefcase />}
@@ -110,30 +114,36 @@ function FirstTimeModal() {
           label="Resources"
           to={Route['/resources']}
         />
-        <FirstTimeListItem
-          description="Request mock interviews, resume reviews and career advice from your peers."
-          icon={<Users />}
-          label="Peer Help"
-          to={Route['/peer-help']}
-        />
+        {flags.peer_help && (
+          <FirstTimeListItem
+            description="Request mock interviews, resume reviews and career advice from your peers."
+            icon={<Users />}
+            label="Peer Help"
+            to={Route['/peer-help']}
+          />
+        )}
         <FirstTimeListItem
           description="A list of upcoming (and past) virtual ColorStack events."
           icon={<Calendar />}
           label="Events"
           to={Route['/events']}
         />
-        <FirstTimeListItem
-          description="Get answers to your questions based on our 500k+ Slack messages."
-          icon={<MessageCircle />}
-          label="Ask AI"
-          to={Route['/ask-ai']}
-        />
-        <FirstTimeListItem
-          description="Get feedback on your resume's bullet points from AI."
-          icon={<FileText />}
-          label="AI Resume Review"
-          to={Route['/resume/review']}
-        />
+        {flags.chatbot && (
+          <FirstTimeListItem
+            description="Get answers to your questions based on our 500k+ Slack messages."
+            icon={<MessageCircle />}
+            label="Ask AI"
+            to={Route['/ask-ai']}
+          />
+        )}
+        {flags.resume_review && (
+          <FirstTimeListItem
+            description="Get feedback on your resume's bullet points from AI."
+            icon={<FileText />}
+            label="AI Resume Review"
+            to={Route['/resume/review']}
+          />
+        )}
         <FirstTimeListItem
           description="Keep all your information up to date."
           icon={<User />}

@@ -13,6 +13,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import {
   refineOpportunity,
   RefineOpportunityInput,
@@ -131,3 +132,5 @@ export default function RefineOpportunity() {
     </Modal>
   );
 }
+
+export const unstable_middleware = featureMiddleware('opportunity_ai');

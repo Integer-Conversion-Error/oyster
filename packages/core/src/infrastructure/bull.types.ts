@@ -683,7 +683,7 @@ export const StudentBullJob = z.discriminatedUnion('name', [
   z.object({
     name: z.literal('student.removed'),
     data: z.object({
-      airtableId: z.string().trim().min(1),
+      airtableId: z.string().trim().min(1).nullish(),
       email: Student.shape.email,
       firstName: z.string().trim().min(1),
       sendViolationEmail: z.boolean(),
@@ -693,7 +693,7 @@ export const StudentBullJob = z.discriminatedUnion('name', [
   z.object({
     name: z.literal('student.status_updated'),
     data: z.object({
-      airtableId: z.string().trim().min(1),
+      airtableId: z.string().trim().min(1).nullish(),
       email: Student.shape.email,
       firstName: z.string().trim().min(1),
       sendViolationEmail: z.boolean(),

@@ -6,6 +6,7 @@ import {
   useActionData,
 } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { syncLinkedInProfiles } from '@oyster/core/linkedin';
 import { Button, ErrorMessage, getErrors, Modal } from '@oyster/ui';
 
@@ -68,3 +69,5 @@ export default function SyncLinkedInModal() {
     </Modal>
   );
 }
+
+export const unstable_middleware = featureMiddleware('apify');

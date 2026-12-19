@@ -99,8 +99,8 @@ export default function UpdateStatusPage() {
 
       <Modal.Description>
         {isMarkingInactive
-          ? 'This will mark the member as inactive, which disables their access to the ColorStack platform, Mailchimp, and Slack. If they have violated the Code of Conduct and you would like to send a violation email, please check the box below.'
-          : 'This will mark the member as active, which restores their access to the ColorStack platform, Mailchimp, and Slack.'}
+          ? 'This will mark the member as inactive, which disables their access to the platform. If they have violated the Code of Conduct and you would like to send a violation email, please check the box below.'
+          : 'This will mark the member as active, which restores their access to the platform.'}
       </Modal.Description>
 
       <Form className="form" method="post">

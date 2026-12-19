@@ -11,6 +11,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { track } from '@oyster/core/mixpanel';
 import { db } from '@oyster/db';
 import {
@@ -496,9 +497,12 @@ function OpportunitiesTable() {
 }
 
 function TagsColumn({ id, tags }: OpportunityInView) {
+  const flags = useFeatures();
   const [searchParams] = useSearchParams();
 
   tags = tags || [];
+
+  if (!tags.length && !flags.opportunity_ai) return null;
 
   if (!tags.length) {
     return (

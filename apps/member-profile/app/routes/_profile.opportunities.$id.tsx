@@ -13,6 +13,7 @@ import {
 } from 'react-router';
 
 import { job } from '@oyster/core/bull';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { track } from '@oyster/core/mixpanel';
 import {
   getOpportunityDetails,
@@ -139,6 +140,7 @@ export async function action({ params, request }: ActionFunctionArgs) {
 }
 
 export default function Opportunity() {
+  const flags = useFeatures();
   const {
     companyId,
     companyLogo,
@@ -177,7 +179,7 @@ export default function Opportunity() {
       <OpportunityTags />
       <OpportunityDescription />
 
-      {slackMessageChannelId && slackMessageId && (
+      {flags.slack && slackMessageChannelId && slackMessageId && (
         <>
           <div />
           <OpportunitySlackMessage />

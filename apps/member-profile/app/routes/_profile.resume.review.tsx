@@ -13,6 +13,7 @@ import {
 } from 'react-router';
 import { match } from 'ts-pattern';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { buildMeta } from '@oyster/core/react-router';
 import {
   getLastResumeFeedback,
@@ -325,3 +326,5 @@ function BulletPoint({ content, feedback, rewrites, score }: BulletPointProps) {
     </li>
   );
 }
+
+export const unstable_middleware = featureMiddleware('resume_review');

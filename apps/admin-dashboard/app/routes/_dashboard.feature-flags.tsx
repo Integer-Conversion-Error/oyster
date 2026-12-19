@@ -8,6 +8,7 @@ import {
 } from 'react-router';
 
 import { listFeatureFlags } from '@oyster/core/admin-dashboard/server';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import {
   Button,
   Dashboard,
@@ -55,13 +56,26 @@ export default function FeatureFlagsPage() {
 type FeatureFlagInView = SerializeFrom<typeof loader>['flags'][number];
 
 function FeatureFlagsTable() {
+  const effective = useFeatures();
   const { flags } = useLoaderData<typeof loader>();
 
   const columns: TableColumnProps<FeatureFlagInView>[] = [
     {
       displayName: 'Status',
-      size: '120',
+      size: '160',
       render: (flag) => {
+        if (
+          flag.enabled &&
+          Object.hasOwn(effective, flag.name) &&
+          !effective[flag.name as keyof typeof effective]
+        ) {
+          return (
+            <Pill color="amber-100">
+              Needs {flag.name === 'resume_books' ? 'Airtable' : 'Slack'}
+            </Pill>
+          );
+        }
+
         return flag.enabled ? (
           <Pill color="lime-100">Enabled</Pill>
         ) : (

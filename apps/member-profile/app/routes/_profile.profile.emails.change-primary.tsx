@@ -81,9 +81,7 @@ export default function ChangePrimaryEmailPage() {
       </Modal.Header>
 
       <Modal.Description>
-        Changing your primary email address will update the email address on
-        your Slack account, as well as where all future weekly newsletters will
-        be sent to.
+        Future account emails will go to your new primary address.
       </Modal.Description>
 
       <Form className="form" method="post">

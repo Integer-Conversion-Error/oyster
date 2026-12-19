@@ -2,6 +2,7 @@ import dayjs from 'dayjs';
 import { emojify } from 'node-emoji';
 import { type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { listSlackMessages } from '@oyster/core/slack/server';
 
 import { getDateRange, Recap } from '@/routes/_profile.recap.$date';
@@ -69,3 +70,5 @@ export default function RecapAnnouncements() {
     </Recap>
   );
 }
+
+export const unstable_middleware = featureMiddleware('slack');

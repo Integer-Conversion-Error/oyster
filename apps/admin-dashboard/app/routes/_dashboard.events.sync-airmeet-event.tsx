@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 
 import { job } from '@oyster/core/bull';
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import {
   Button,
   ErrorMessage,
@@ -98,3 +99,5 @@ function SyncAirmeetEventForm() {
     </Form>
   );
 }
+
+export const unstable_middleware = featureMiddleware('airmeet');

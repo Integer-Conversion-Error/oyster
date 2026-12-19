@@ -15,6 +15,7 @@ import { type LoaderFunctionArgs, Outlet, useLoaderData } from 'react-router';
 import { getAdmin } from '@oyster/core/admins';
 import { AdminRole } from '@oyster/core/admins/types';
 import { countPendingApplications } from '@oyster/core/applications';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { Dashboard, Divider } from '@oyster/ui';
 
 import { Route } from '@/shared/constants';
@@ -39,6 +40,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export default function DashboardLayout() {
+  const flags = useFeatures();
   const { pendingApplications, role } = useLoaderData<typeof loader>();
 
   return (
@@ -81,11 +83,13 @@ export default function DashboardLayout() {
                   label="Events"
                   pathname={Route['/events']}
                 />
-                <Dashboard.NavigationLink
-                  icon={<BookOpen />}
-                  label="Resume Books"
-                  pathname={Route['/resume-books']}
-                />
+                {flags.resume_books && (
+                  <Dashboard.NavigationLink
+                    icon={<BookOpen />}
+                    label="Resume Books"
+                    pathname={Route['/resume-books']}
+                  />
+                )}
                 <Dashboard.NavigationLink
                   icon={<Briefcase />}
                   label="Companies"
@@ -96,11 +100,13 @@ export default function DashboardLayout() {
                   label="Onboarding"
                   pathname={Route['/onboarding-sessions']}
                 />
-                <Dashboard.NavigationLink
-                  icon={<Gift />}
-                  label="Gamification"
-                  pathname={Route['/gamification/activities']}
-                />
+                {flags.points_page && (
+                  <Dashboard.NavigationLink
+                    icon={<Gift />}
+                    label="Gamification"
+                    pathname={Route['/gamification/activities']}
+                  />
+                )}
                 <Dashboard.NavigationLink
                   icon={<User />}
                   label="Admins"

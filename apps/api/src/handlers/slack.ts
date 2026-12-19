@@ -4,6 +4,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 
 import { job } from '@oyster/core/bull';
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 
 import { BunResponse } from '../shared/bun-response';
 import { ENV } from '../shared/env';
@@ -189,6 +190,8 @@ type SlackRequestHeaders = z.infer<typeof SlackRequestHeaders>;
 // Handlers
 
 export async function handleSlackEvent(req: BunRequest) {
+  if (!(await isFeatureFlagEnabled('slack')))
+    return new Response('Not Found', { status: 404 });
   const headersResult = SlackRequestHeaders.safeParse(req.headers);
 
   if (!headersResult.success) {
@@ -363,6 +366,8 @@ type SlackShortcutPayload = {
 };
 
 export async function handleSlackShortcut(req: BunRequest) {
+  if (!(await isFeatureFlagEnabled('slack')))
+    return new Response('Not Found', { status: 404 });
   const headersResult = SlackRequestHeaders.safeParse(req.headers);
 
   if (!headersResult.success) {

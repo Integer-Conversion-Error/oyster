@@ -8,6 +8,7 @@ import {
   useLoaderData,
 } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { grantPoints } from '@oyster/core/gamification';
 import { GrantPointsInput } from '@oyster/core/gamification/types';
 import { db } from '@oyster/db';
@@ -137,3 +138,5 @@ function GrantPointsForm() {
     </Form>
   );
 }
+
+export const unstable_middleware = featureMiddleware('points_page');

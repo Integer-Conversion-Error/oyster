@@ -63,7 +63,7 @@ export async function onMemberStatusUpdated({
 }
 
 type StatusUpdateProps = {
-  airtableId: string;
+  airtableId?: string | null;
   email: string;
   firstName: string;
   sendViolationEmail: boolean;
@@ -78,14 +78,15 @@ async function onBulkRemoveStatusUpdate({
   sendViolationEmail,
   slackId,
 }: StatusUpdateProps) {
-  job('airtable.record.update', {
-    airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
-    airtableRecordId: airtableId,
-    airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
-    data: {
-      status: MemberStatus.BULK_REMOVED,
-    },
-  });
+  if (airtableId)
+    job('airtable.record.update', {
+      airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
+      airtableRecordId: airtableId,
+      airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
+      data: {
+        status: MemberStatus.BULK_REMOVED,
+      },
+    });
 
   job('mailchimp.remove', {
     email,
@@ -122,14 +123,15 @@ async function onActiveStatusUpdate({
     .where('id', '=', studentId)
     .executeTakeFirstOrThrow();
 
-  job('airtable.record.update', {
-    airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
-    airtableRecordId: airtableId,
-    airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
-    data: {
-      status: MemberStatus.ACTIVE,
-    },
-  });
+  if (airtableId)
+    job('airtable.record.update', {
+      airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
+      airtableRecordId: airtableId,
+      airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
+      data: {
+        status: MemberStatus.ACTIVE,
+      },
+    });
 
   job('student.engagement.backfill', {
     email: student.email,
@@ -156,14 +158,15 @@ async function onInactiveStatusUpdate({
   sendViolationEmail,
   slackId,
 }: StatusUpdateProps) {
-  job('airtable.record.update', {
-    airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
-    airtableRecordId: airtableId,
-    airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
-    data: {
-      status: MemberStatus.INACTIVE,
-    },
-  });
+  if (airtableId)
+    job('airtable.record.update', {
+      airtableBaseId: AIRTABLE_FAMILY_BASE_ID!,
+      airtableRecordId: airtableId,
+      airtableTableId: AIRTABLE_MEMBERS_TABLE_ID!,
+      data: {
+        status: MemberStatus.INACTIVE,
+      },
+    });
 
   job('mailchimp.remove', {
     email,

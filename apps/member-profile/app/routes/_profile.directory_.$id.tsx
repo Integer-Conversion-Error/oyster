@@ -5,6 +5,8 @@ import { type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
 import { job } from '@oyster/core/bull';
 import { countEventAttendees } from '@oyster/core/events/attendees';
+import { getFeatures } from '@oyster/core/feature-flags';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { getTotalPoints } from '@oyster/core/gamification';
 import {
   countMessagesSent,
@@ -32,6 +34,7 @@ import { formatHeadline, formatName } from '@/shared/utils/format.utils';
 export async function loader({ params, request }: LoaderFunctionArgs) {
   const session = await ensureUserAuthenticated(request);
 
+  const flags = await getFeatures();
   const memberId = params.id as string;
 
   const [
@@ -45,7 +48,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     points,
     workExperiences,
   ] = await Promise.all([
-    getActiveStreak(memberId),
+    flags.slack_activity ? getActiveStreak(memberId) : 0,
     getEducationExperiences(memberId),
     countEventAttendees({ studentId: memberId }),
     getIcebreakerResponses(memberId, [
@@ -76,16 +79,17 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       ])
       .executeTakeFirstOrThrow(),
     getMemberEthnicities(memberId),
-    countMessagesSent(memberId),
-    getTotalPoints(memberId),
+    flags.slack ? countMessagesSent(memberId) : 0,
+    flags.points_page ? getTotalPoints(memberId) : 0,
     listWorkExperiences(memberId),
   ]);
 
   const member = {
     ..._member,
-    ...(!!_member.slackId && {
-      slackUrl: `slack://user?team=${ENV.SLACK_TEAM_ID}&id=${_member.slackId}`,
-    }),
+    ...(flags.slack &&
+      !!_member.slackId && {
+        slackUrl: `slack://user?team=${ENV.SLACK_TEAM_ID}&id=${_member.slackId}`,
+      }),
     acceptedAt: dayjs(_member.acceptedAt).format('MMMM YYYY'),
     graduated: parseInt(_member.graduationYear) <= dayjs().year(),
     headline: formatHeadline({
@@ -402,24 +406,31 @@ function OverviewItem({ icon, label, value }: OverviewItemProps) {
 }
 
 function MemberStatistics() {
+  const flags = useFeatures();
   const { activeStreak, eventsAttendedCount, messagesSentCount, points } =
     useLoaderData<typeof loader>();
 
   return (
     <section className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <StatisticItem label="All-Time Points" value={points} />
-      <StatisticItem
-        label="Active Streak"
-        value={
-          <>
-            {activeStreak} <span className="text-base">Weeks</span>
-          </>
-        }
-      />
-      <StatisticItem
-        label="Messages Sent"
-        value={messagesSentCount.toLocaleString('en-US')}
-      />
+      {flags.points_page && (
+        <StatisticItem label="All-Time Points" value={points} />
+      )}
+      {flags.slack_activity && (
+        <StatisticItem
+          label="Active Streak"
+          value={
+            <>
+              {activeStreak} <span className="text-base">Weeks</span>
+            </>
+          }
+        />
+      )}
+      {flags.slack && (
+        <StatisticItem
+          label="Messages Sent"
+          value={messagesSentCount.toLocaleString('en-US')}
+        />
+      )}
       <StatisticItem label="Events Attended" value={eventsAttendedCount} />
     </section>
   );

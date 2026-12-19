@@ -10,6 +10,7 @@ import {
 } from 'react-router';
 
 import { ListSearchParams } from '@oyster/core/admin-dashboard/ui';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { db } from '@oyster/db';
 import {
   Dashboard,
@@ -130,6 +131,7 @@ function CompaniesActionDropdown() {
 type CompanyInView = SerializeFrom<typeof loader>['companies'][number];
 
 function CompaniesTable() {
+  const flags = useFeatures();
   const { companies } = useLoaderData<typeof loader>();
 
   const columns: TableColumnProps<CompanyInView>[] = [
@@ -178,7 +180,11 @@ function CompaniesTable() {
 
   return (
     <Table
-      columns={columns}
+      columns={
+        flags.resume_books
+          ? columns
+          : columns.filter((column) => column.displayName !== 'Resume Books')
+      }
       data={companies}
       emptyMessage="No companies found."
     />

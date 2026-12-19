@@ -1,3 +1,4 @@
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { type Country } from '@oyster/core/location/types';
 import { CityCombobox, type CityComboboxProps } from '@oyster/core/location/ui';
 import { FORMATTED_GENDER, type Gender } from '@oyster/types';
@@ -16,6 +17,8 @@ export function BirthdateNotificationField({
   error,
   name,
 }: FieldProps<boolean>) {
+  if (!useFeatures().slack) return null;
+
   return (
     <Field error={error}>
       <Checkbox
@@ -36,7 +39,11 @@ export function BirthdateField({
 }: FieldProps<string>) {
   return (
     <Field
-      description="We'll wish you a happy birthday in the #birthdays Slack channel!"
+      description={
+        useFeatures().slack
+          ? "We'll wish you a happy birthday in the #birthdays Slack channel!"
+          : undefined
+      }
       error={error}
       label="Birthdate"
       labelFor={name}

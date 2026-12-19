@@ -10,6 +10,8 @@ import {
 } from 'react-router';
 
 import { job } from '@oyster/core/bull';
+import { requireFeature } from '@oyster/core/feature-flags';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { listWorkExperiences } from '@oyster/core/member-profile/server';
 import { WorkExperienceItem } from '@oyster/core/member-profile/ui';
 import { Button, Dropdown, IconButton } from '@oyster/ui';
@@ -48,6 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+  await requireFeature('apify');
   const session = await ensureUserAuthenticated(request);
 
   job('student.linkedin.sync', {
@@ -55,8 +58,7 @@ export async function action({ request }: ActionFunctionArgs) {
   });
 
   toast(session, {
-    message:
-      "We'll notify you on Slack when we've synced your LinkedIn profile.",
+    message: 'LinkedIn sync requested.',
   });
 
   return data(
@@ -79,6 +81,7 @@ export default function WorkHistoryPage() {
 }
 
 function WorkHistorySection() {
+  const flags = useFeatures();
   const { workExperiences } = useLoaderData<typeof loader>();
 
   return (
@@ -86,24 +89,26 @@ function WorkHistorySection() {
       <ProfileHeader>
         <ProfileTitle>Work History</ProfileTitle>
 
-        <Dropdown.Root>
-          <Dropdown.Trigger>
-            <IconButton
-              backgroundColorOnHover="gray-100"
-              icon={<MoreVertical />}
-            />
-          </Dropdown.Trigger>
+        {flags.apify && (
+          <Dropdown.Root>
+            <Dropdown.Trigger>
+              <IconButton
+                backgroundColorOnHover="gray-100"
+                icon={<MoreVertical />}
+              />
+            </Dropdown.Trigger>
 
-          <Dropdown>
-            <Dropdown.List>
-              <Dropdown.Item>
-                <Link to={Route['/profile/work/sync']}>
-                  <Repeat /> Sync LinkedIn Profile
-                </Link>
-              </Dropdown.Item>
-            </Dropdown.List>
-          </Dropdown>
-        </Dropdown.Root>
+            <Dropdown>
+              <Dropdown.List>
+                <Dropdown.Item>
+                  <Link to={Route['/profile/work/sync']}>
+                    <Repeat /> Sync LinkedIn Profile
+                  </Link>
+                </Dropdown.Item>
+              </Dropdown.List>
+            </Dropdown>
+          </Dropdown.Root>
+        )}
       </ProfileHeader>
 
       {workExperiences.length ? (
@@ -136,19 +141,27 @@ function WorkHistorySection() {
       ) : (
         <>
           <EmptyStateContainer>
+            {!flags.apify && (
+              <ProfileDescription>No work history yet.</ProfileDescription>
+            )}
             <EmptyState icon={<Briefcase />} />
 
-            <ProfileDescription>
-              Please add your work history, including internships and full-time
-              jobs. This will help us track outcomes as well as connect you with
-              job opportunities via community connections in the future.
-            </ProfileDescription>
+            {flags.apify && (
+              <ProfileDescription>
+                Please add your work history, including internships and
+                full-time jobs. This will help us track outcomes as well as
+                connect you with job opportunities via community connections in
+                the future.
+              </ProfileDescription>
+            )}
 
-            <Button.Slot color="primary" fill>
-              <Link to={Route['/profile/work/sync']}>
-                <Repeat /> Sync LinkedIn Profile
-              </Link>
-            </Button.Slot>
+            {flags.apify && (
+              <Button.Slot color="primary" fill>
+                <Link to={Route['/profile/work/sync']}>
+                  <Repeat /> Sync LinkedIn Profile
+                </Link>
+              </Button.Slot>
+            )}
           </EmptyStateContainer>
         </>
       )}

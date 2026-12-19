@@ -10,6 +10,7 @@ import {
 } from 'react-router';
 import { z } from 'zod';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { ListSearchParams } from '@oyster/core/member-profile/ui';
 import { track } from '@oyster/core/mixpanel';
 import {
@@ -608,3 +609,5 @@ function FinishButton({ finished, id }: Pick<HelpRequest, 'finished' | 'id'>) {
     </Button.Slot>
   );
 }
+
+export const unstable_middleware = featureMiddleware('peer_help');

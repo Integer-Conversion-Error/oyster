@@ -16,9 +16,9 @@ import {
   Outlet,
   useLoaderData,
 } from 'react-router';
-import { match } from 'ts-pattern';
 
 import { ListSearchParams } from '@oyster/core/admin-dashboard/ui';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { db } from '@oyster/db';
 import { MemberStatus } from '@oyster/types';
 import {
@@ -252,18 +252,22 @@ function StudentsPagination() {
 }
 
 function StudentDropdown({ airtableUri, applicationUri, id }: StudentInView) {
+  const flags = useFeatures();
+
   return (
     <Dropdown.Root>
       <Table.Dropdown>
         <Dropdown.List>
-          <Dropdown.Item>
-            <Link
-              preventScrollReset
-              to={generatePath(Route['/students/:id/points/grant'], { id })}
-            >
-              <Star /> Grant Points
-            </Link>
-          </Dropdown.Item>
+          {flags.points_page && (
+            <Dropdown.Item>
+              <Link
+                preventScrollReset
+                to={generatePath(Route['/students/:id/points/grant'], { id })}
+              >
+                <Star /> Grant Points
+              </Link>
+            </Dropdown.Item>
+          )}
 
           <Dropdown.Item>
             <Link
@@ -282,16 +286,18 @@ function StudentDropdown({ airtableUri, applicationUri, id }: StudentInView) {
             </Dropdown.Item>
           )}
 
-          <Dropdown.Item>
-            <Link
-              preventScrollReset
-              target="_blank"
-              to={airtableUri}
-              rel="noopener noreferrer"
-            >
-              <ExternalLink /> View Airtable Record
-            </Link>
-          </Dropdown.Item>
+          {flags.airtable && (
+            <Dropdown.Item>
+              <Link
+                preventScrollReset
+                target="_blank"
+                to={airtableUri}
+                rel="noopener noreferrer"
+              >
+                <ExternalLink /> View Airtable Record
+              </Link>
+            </Dropdown.Item>
+          )}
 
           <Dropdown.Item>
             <Link

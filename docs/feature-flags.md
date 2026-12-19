@@ -1,60 +1,54 @@
-# Feature Flags
+# Feature flags
 
-Feature flags live in Postgres (`feature_flags`), not in env vars or a
-third-party service. Toggle them in the **Admin Dashboard → Feature Flags**
-(`/feature-flags`, owner role).
+Owners can edit switches in **Admin Dashboard → Feature Flags** at
+`/feature-flags`. Refresh an open page after changing a switch. No rebuild
+is needed. Server checks use PostgreSQL, including for direct URLs and POSTs.
 
-The **Name** field must match the snake_case string in the tables below
-exactly (`send_slack_messages`, not `Send Slack Messages`). Display name and
-description are UI-only.
+Run `bun db:migrate` from the Oyster workspace to install the switches.
+The migration inserts disabled rows and preserves any existing settings.
+Development seeding restores the optional rows as disabled. Missing rows
+are off. Deleting a switch leaves its data intact.
 
-Seed data does **not** insert these rows. A fresh local DB has none, so every
-flag is off until you create it and enable it.
+The pre-existing `family_application` switch still controls public applications.
+Create and enable it separately when ready to accept applications.
 
-`isFeatureFlagEnabled`
-(`packages/core/src/modules/feature-flags/queries/is-feature-flag-enabled.ts`)
-returns `false` if the row is missing or `enabled` is false.
+## Optional features
 
-The allowed names live in
-`packages/core/src/modules/feature-flags/feature-flags.types.ts`
-(`FeatureFlagName`).
+| Switch | What enabling it does |
+| --- | --- |
+| `chatbot` | Show Ask AI and allow Slack thread indexing and bot answers. Configure Anthropic, Cohere, OpenAI and Pinecone. |
+| `resume_review` | Enable AI resume feedback and review checks. Configure Anthropic. |
+| `opportunity_ai` | Extract opportunity details, generate tags and run browser checks. Configure Anthropic and the browser endpoint. Manual posting works with this off. |
+| `compensation` | Show Offers. Location cleanup uses Anthropic. Importing offers also requires Slack. |
+| `peer_help` | Show Peer Help and run reminders. Requires `slack` for introductions. |
+| `points_page` | Enable points, rewards, grants and gamification administration. |
+| `slack_activity` | Show Slack streaks and the activity leaderboard. Requires `slack`. |
+| `community_recaps` | Show weekly recaps. The points leaderboard and Slack announcements respect their own switches. |
+| `resume_books` | Enable resume books, sponsorships and Google Drive authorization. Requires `airtable` and Google Drive credentials. |
+| `external_resources` | Show upstream social, chapter, booking and resource links. Review the destinations first. Member-submitted resources are independent. |
+| `merchandise` | Show the upstream store and its link. |
 
-## Flags the code actually checks
+## Integrations
 
-| Name | When **on** | When **off** | Code |
-|---|---|---|---|
-| `send_slack_messages` | `chat.postMessage` and `chat.postEphemeral` actually send (community + internal workspaces) | Those helpers return immediately — **silent no-op**. Slack tokens can be valid and nothing posts | `packages/core/src/modules/notifications/use-cases/send-slack-notification.ts`, `send-ephemeral-slack-notification.ts` |
-| `slack_emoji_updates` | New custom emoji events post to `SLACK_EMOJI_CHANNEL_ID` | Emoji-added jobs do nothing | `packages/core/src/modules/slack/use-cases/send-emoji-update.ts` |
-| `family_application` | Public ColorStack application (`/apply`) is open | Applicants see "application is temporarily closed" | `apps/member-profile/app/routes/_public.apply.tsx` |
-| `points_page` | "Points" appears in the member-profile sidebar | Nav link is hidden. `/points` is **not** blocked if someone hits the URL | `apps/member-profile/app/routes/_profile.tsx` |
+Provision credentials before enabling an integration. The three applications
+can start without credentials for disabled services. See
+[the integration guide](./how-to-enable-integrations.md) for setup.
 
-For local Slack work, you almost always need `send_slack_messages` created and
-enabled. Without it, bot replies, feed alerts, birthday posts, and internal
-ops notifications will not send.
+| Switch | What enabling it does |
+| --- | --- |
+| `slack` | Enable Slack sign-in, callbacks, event ingestion, invites and account sync. |
+| `send_slack_messages` | Allow outgoing Slack notifications when Slack is enabled. |
+| `slack_emoji_updates` | Allow Slack emoji announcements when Slack is enabled. |
+| `airmeet` | Sync virtual events and register attendees remotely. Local registration remains available. |
+| `airtable` | Synchronize external records. |
+| `mailchimp` | Synchronize audience membership. Transactional email remains independent. |
+| `apify` | Import LinkedIn profile and company data. LinkedIn sign-in is independent. |
+| `mixpanel` | Track events and member profiles. |
+| `sms` | Allow Twilio SMS jobs. |
 
-## Names in the type union that are not checked
-
-These exist on `FeatureFlagName` but **no** `isFeatureFlagEnabled(...)` call
-uses them. Creating/enabling them in the admin UI does nothing today:
-
-| Name | Likely original intent | What actually happens |
-|---|---|---|
-| `chatbot` | Gate Ask AI / Slack DM chatbot | `/ask-ai` and Slack chatbot jobs always run (Slack answers still need `send_slack_messages` to post) |
-| `compensation` | Gate the Offers page | Offers nav and `/offers` are always available |
-| `peer_help` | Gate Peer Help | Peer Help nav and `/peer-help` are always available |
-
-Do not assume toggling these three will hide a feature.
-
-## How to create one locally
-
-1. Log into the admin dashboard as an **owner**.
-2. Open `/feature-flags` → **Create Flag**.
-3. Set **Name** to one of the snake_case values above.
-4. Leave it enabled if you want the feature on.
-
-## Cross-references
-
-- Slack tokens, events, and Redis session:
-  [`how-to-enable-integrations.md`](./how-to-enable-integrations.md#slack)
-- Architecture and admin tooling:
-  [`architecture-and-environments.md`](./architecture-and-environments.md)
+The list of recognized names lives in
+[features.ts](../packages/core/src/modules/feature-flags/features.ts).
+[Job requirements](../packages/core/src/modules/feature-flags/job-features.ts)
+are checked before enqueue and again when processing. Workers skip disabled
+jobs, including existing scheduled runs. Skipped runs are not replayed.
+Disabling a feature does not cancel a request already in progress.

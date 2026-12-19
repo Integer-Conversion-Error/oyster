@@ -5,7 +5,8 @@ import { type EmailTemplateData } from '../src/types';
 
 export function StudentRemovedEmail({
   firstName,
-}: EmailTemplateData<'student-removed'>) {
+  externalResources,
+}: EmailTemplateData<'student-removed'> & { externalResources?: boolean }) {
   return (
     <Email.Template>
       <Email.Preview>
@@ -17,9 +18,13 @@ export function StudentRemovedEmail({
 
         <Email.Text>
           We are informing you that you have violated the{' '}
-          <Email.Link href="https://docs.google.com/document/d/10hIOyIJQAdU4ZTvil5ECmRlM34Ds0dPGFNpg18WQ1js">
-            ColorStack Code of Conduct
-          </Email.Link>
+          {externalResources ? (
+            <Email.Link href="https://docs.google.com/document/d/10hIOyIJQAdU4ZTvil5ECmRlM34Ds0dPGFNpg18WQ1js">
+              ColorStack Code of Conduct
+            </Email.Link>
+          ) : (
+            'Code of Conduct'
+          )}
           .
           <br />
           <br />

@@ -1,5 +1,6 @@
 import { Outlet, useSearchParams } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { cx, Dashboard } from '@oyster/ui';
 
 import { NavigationItem } from '@/shared/components/navigation';
@@ -49,3 +50,5 @@ function OffersNavigation({ className }: OffersNavigationProps) {
     </nav>
   );
 }
+
+export const unstable_middleware = featureMiddleware('compensation');

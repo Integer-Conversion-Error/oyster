@@ -21,6 +21,7 @@ import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 import { match } from 'ts-pattern';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import {
   answerMemberProfileQuestion,
   type ParsedChatbotAnswer,
@@ -500,3 +501,5 @@ function ResponseSection({ children, icon, title }: ResponseSectionProps) {
     </section>
   );
 }
+
+export const unstable_middleware = featureMiddleware('chatbot');

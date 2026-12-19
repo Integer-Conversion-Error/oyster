@@ -9,6 +9,7 @@ import {
   R2_PUBLIC_BUCKET_NAME,
   R2_PUBLIC_BUCKET_URL,
 } from '@/infrastructure/s3';
+import { isApifyConfigured } from '@/modules/apify';
 import { isLinkedInCompanyReference } from '@/modules/employment/employment.utils';
 import {
   fetchCompanyFromLinkedIn,
@@ -54,6 +55,8 @@ export async function saveCompanyIfNecessary(
   if (existingCompany) {
     return existingCompany.id;
   }
+
+  if (!(await isApifyConfigured())) return null;
 
   const companyFromLinkedIn = isLinkedInCompanyReference(
     companyNameOrLinkedInId

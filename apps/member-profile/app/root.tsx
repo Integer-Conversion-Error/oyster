@@ -13,6 +13,7 @@ import {
   useLoaderData,
 } from 'react-router';
 
+import { getFeatures } from '@oyster/core/feature-flags';
 import { buildMeta } from '@oyster/core/react-router';
 import { Text, Toast } from '@oyster/ui';
 import uiStylesheet from '@oyster/ui/index.css?url';
@@ -49,6 +50,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   return data(
     {
+      features: await getFeatures(),
       env,
       toast: toast || null,
     },

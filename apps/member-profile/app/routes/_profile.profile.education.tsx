@@ -6,6 +6,7 @@ import {
   useLoaderData,
 } from 'react-router';
 
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { Button, Dropdown, IconButton } from '@oyster/ui';
 
 import { EducationExperienceItem } from '@/shared/components/education-experience';
@@ -46,6 +47,7 @@ export default function EducationHistoryPage() {
 }
 
 function EducationHistorySection() {
+  const flags = useFeatures();
   const { educationExperiences } = useLoaderData<typeof loader>();
 
   return (
@@ -53,24 +55,26 @@ function EducationHistorySection() {
       <ProfileHeader>
         <ProfileTitle>Education History</ProfileTitle>
 
-        <Dropdown.Root>
-          <Dropdown.Trigger>
-            <IconButton
-              backgroundColorOnHover="gray-100"
-              icon={<MoreVertical />}
-            />
-          </Dropdown.Trigger>
+        {flags.apify && (
+          <Dropdown.Root>
+            <Dropdown.Trigger>
+              <IconButton
+                backgroundColorOnHover="gray-100"
+                icon={<MoreVertical />}
+              />
+            </Dropdown.Trigger>
 
-          <Dropdown>
-            <Dropdown.List>
-              <Dropdown.Item>
-                <Link to={Route['/profile/education/sync']}>
-                  <Repeat /> Sync LinkedIn Profile
-                </Link>
-              </Dropdown.Item>
-            </Dropdown.List>
-          </Dropdown>
-        </Dropdown.Root>
+            <Dropdown>
+              <Dropdown.List>
+                <Dropdown.Item>
+                  <Link to={Route['/profile/education/sync']}>
+                    <Repeat /> Sync LinkedIn Profile
+                  </Link>
+                </Dropdown.Item>
+              </Dropdown.List>
+            </Dropdown>
+          </Dropdown.Root>
+        )}
       </ProfileHeader>
 
       {educationExperiences.length ? (
@@ -89,19 +93,26 @@ function EducationHistorySection() {
         </>
       ) : (
         <EmptyStateContainer>
+          {!flags.apify && (
+            <ProfileDescription>No education history yet.</ProfileDescription>
+          )}
           <EmptyState icon={<BookOpen />} />
 
-          <ProfileDescription>
-            Please add your education history, starting after high school. This
-            will help us track outcomes as well as connect you with alumni in
-            the future.
-          </ProfileDescription>
+          {flags.apify && (
+            <ProfileDescription>
+              Please add your education history, starting after high school.
+              This will help us track outcomes as well as connect you with
+              alumni in the future.
+            </ProfileDescription>
+          )}
 
-          <Button.Slot color="primary" fill>
-            <Link to={Route['/profile/education/sync']}>
-              <Repeat /> Sync LinkedIn Profile
-            </Link>
-          </Button.Slot>
+          {flags.apify && (
+            <Button.Slot color="primary" fill>
+              <Link to={Route['/profile/education/sync']}>
+                <Repeat /> Sync LinkedIn Profile
+              </Link>
+            </Button.Slot>
+          )}
         </EmptyStateContainer>
       )}
     </ProfileSection>

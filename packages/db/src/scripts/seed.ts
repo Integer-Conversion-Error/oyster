@@ -1,6 +1,7 @@
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 
+import { switches } from '../migrations/20261219000000_optional_features';
 import { db } from '../shared/db';
 import { IS_PRODUCTION } from '../shared/env';
 import { type DB } from '../shared/types';
@@ -27,6 +28,17 @@ async function main() {
     await db.transaction().execute(async (trx) => {
       await truncate(trx);
       await seed(trx);
+      await trx
+        .insertInto('featureFlags')
+        .values(
+          Object.entries(switches).map(([name, displayName]) => ({
+            id: 'optional_' + name,
+            name,
+            displayName,
+            enabled: false,
+          }))
+        )
+        .execute();
     });
 
     console.log('(3/4) Wiped all data. ✅');

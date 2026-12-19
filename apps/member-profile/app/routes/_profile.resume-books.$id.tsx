@@ -15,6 +15,7 @@ import {
 } from 'react-router';
 import { match } from 'ts-pattern';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import {
   type DegreeType,
   FORMATTED_DEGREEE_TYPE,
@@ -930,3 +931,5 @@ function EducationFieldset() {
     </>
   );
 }
+
+export const unstable_middleware = featureMiddleware('resume_books');

@@ -10,6 +10,7 @@ import {
   useSearchParams,
 } from 'react-router';
 
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import {
   addOpportunity,
   AddOpportunityInput,
@@ -81,6 +82,7 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function AddOpportunityModal() {
+  const flags = useFeatures();
   const { error, errors } = getErrors(useActionData<typeof action>());
   const [searchParams] = useSearchParams();
 
@@ -98,7 +100,11 @@ export default function AddOpportunityModal() {
 
       <Form className="form" method="post">
         <Field
-          description="Please paste the full URL of the opportunity. We will use AI to extract the important details from the link. This can take up to 15 seconds."
+          description={
+            flags.opportunity_ai
+              ? 'Paste the URL to extract details using AI. This can take up to 15 seconds.'
+              : 'Paste the full URL, then enter the opportunity details on the next screen.'
+          }
           error={errors.link}
           label="Link"
           labelFor="link"

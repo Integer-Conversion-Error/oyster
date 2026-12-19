@@ -1,5 +1,6 @@
 import { type ActionFunctionArgs } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { track } from '@oyster/core/mixpanel';
 
 import { getSession, user } from '@/shared/session.server';
@@ -18,3 +19,5 @@ export async function action({ request }: ActionFunctionArgs) {
 
   return null;
 }
+
+export const unstable_middleware = featureMiddleware('mixpanel');

@@ -5,12 +5,12 @@ import { type EmailTemplateData } from '../src/types';
 
 export function ApplicationCreatedEmail({
   firstName,
-}: EmailTemplateData<'application-created'>) {
+  externalResources,
+}: EmailTemplateData<'application-created'> & { externalResources?: boolean }) {
   return (
     <Email.Template>
       <Email.Preview>
-        We've received your application and will review it shortly. In the
-        meantime, follow us on the socials!
+        We've received your application and will review it shortly.
       </Email.Preview>
 
       <Email.Main>
@@ -21,21 +21,23 @@ export function ApplicationCreatedEmail({
           received your application and will provide you with an update soon.
         </Email.Text>
 
-        <Email.Text>
-          In the meantime, be sure to follow us on{' '}
-          <Email.Link href="https://www.instagram.com/colorstackorg">
-            Instagram
-          </Email.Link>
-          ,{' '}
-          <Email.Link href="https://twitter.com/colorstackorg">
-            Twitter
-          </Email.Link>
-          , and{' '}
-          <Email.Link href="https://www.linkedin.com/company/colorstack">
-            LinkedIn
-          </Email.Link>
-          !
-        </Email.Text>
+        {externalResources && (
+          <Email.Text>
+            In the meantime, be sure to follow us on{' '}
+            <Email.Link href="https://www.instagram.com/colorstackorg">
+              Instagram
+            </Email.Link>
+            ,{' '}
+            <Email.Link href="https://twitter.com/colorstackorg">
+              Twitter
+            </Email.Link>
+            , and{' '}
+            <Email.Link href="https://www.linkedin.com/company/colorstack">
+              LinkedIn
+            </Email.Link>
+            !
+          </Email.Text>
+        )}
 
         <Email.Signature />
       </Email.Main>

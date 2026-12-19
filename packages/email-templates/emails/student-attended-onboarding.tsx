@@ -6,7 +6,10 @@ import { type EmailTemplateData } from '../src/types';
 export function StudentAttendedOnboardingEmail({
   firstName,
   studentsInSession,
-}: EmailTemplateData<'student-attended-onboarding'>) {
+  externalResources,
+}: EmailTemplateData<'student-attended-onboarding'> & {
+  externalResources?: boolean;
+}) {
   studentsInSession = studentsInSession.sort((a, b) => {
     return a.fullName.localeCompare(b.fullName);
   });
@@ -23,20 +26,23 @@ export function StudentAttendedOnboardingEmail({
 
         <Email.Text>
           Thank you for attending your ColorStack onboarding session! We're
-          excited to have you be an active member in our community. Here's a
-          recap of every thing you learned today:
+          excited to have you be an active member in our community.
         </Email.Text>
 
-        <Email.Link href="https://docs.google.com/document/d/1wp0wq4nwVHiRNOtkiPnpqJ76oEkG6G6BRXyGmph5DXU/edit?usp=sharing">
-          ColorStack Onboarding One-Pager
-        </Email.Link>
+        {externalResources && (
+          <Email.Link href="https://docs.google.com/document/d/1wp0wq4nwVHiRNOtkiPnpqJ76oEkG6G6BRXyGmph5DXU/edit?usp=sharing">
+            ColorStack Onboarding One-Pager
+          </Email.Link>
+        )}
 
         <Email.Text>
-          Also, be sure to sign into your{' '}
-          <Email.Link href="https://app.colorstack.io">
+          Sign in to your{' '}
+          <Email.Link
+            href={process.env.STUDENT_PROFILE_URL || 'http://localhost:3000'}
+          >
             Member Profile
           </Email.Link>{' '}
-          get access to ColorStack's resources!
+          to access community resources.
         </Email.Text>
 
         {studentsInSession.length > 0 && (

@@ -86,15 +86,13 @@ export default function RemoveMembersPage() {
       </Modal.Header>
 
       <Modal.Description>
-        User records will remain intact in our database and Airtable, while
-        access user account will be deactivated from Slack and Mailchimp will be
-        removed.
+        Members will lose access to their accounts. Their records will remain in
+        the database.
       </Modal.Description>
 
       <Callout color="blue">
         Note: This process will run asynchronously and if there are a lot of
-        members to update, it may take several hours to fully update them in
-        Slack, Mailchimp and Airtable.
+        members to update, it may take several hours to complete.
       </Callout>
 
       <Form className="form" method="post">

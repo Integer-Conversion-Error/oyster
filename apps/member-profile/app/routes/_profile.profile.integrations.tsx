@@ -47,20 +47,7 @@ export default function IntegrationsPage() {
 
       <ul className="grid grid-cols-1 gap-4 @[800px]:grid-cols-2">
         <IntegrationCard
-          description={
-            <>
-              Connect your GitHub account to get rewarded when you contribute to
-              the{' '}
-              <a
-                className="link"
-                href="https://github.com/colorstackorg/oyster"
-                target="_blank"
-              >
-                Oyster codebase
-              </a>
-              .
-            </>
-          }
+          description="Link your GitHub account to your profile."
           externalUri="https://github.com"
           isConnected={isGithubConnected}
           logo="/images/github.svg"

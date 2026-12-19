@@ -7,6 +7,7 @@ import {
 
 import { job } from '@/infrastructure/bull';
 import { type GetBullJobData } from '@/infrastructure/bull.types';
+import { isFeatureFlagEnabled } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { fail, type Result, success } from '@/shared/utils/core';
 import { registerForAirmeetEvent } from './airmeet';
 
@@ -45,10 +46,15 @@ export async function registerForEvent({
     .onConflict((oc) => oc.doNothing())
     .execute();
 
-  job('event.register', {
-    eventId,
-    studentId,
-  });
+  job(
+    (await isFeatureFlagEnabled('airmeet'))
+      ? 'event.register'
+      : 'event.registered',
+    {
+      eventId,
+      studentId,
+    }
+  );
 
   return success({});
 }

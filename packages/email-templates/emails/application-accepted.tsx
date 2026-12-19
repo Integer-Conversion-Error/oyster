@@ -5,7 +5,12 @@ import { type EmailTemplateData } from '../src/types';
 
 export function ApplicationAcceptedEmail({
   firstName,
-}: EmailTemplateData<'application-accepted'>) {
+  externalResources,
+  slack,
+}: EmailTemplateData<'application-accepted'> & {
+  externalResources?: boolean;
+  slack?: boolean;
+}) {
   return (
     <Email.Template>
       <Email.Preview>
@@ -35,7 +40,10 @@ export function ApplicationAcceptedEmail({
           <li>
             <Email.Text>
               <Email.Link
-                href="https://app.colorstack.io/onboarding"
+                href={
+                  (process.env.STUDENT_PROFILE_URL || 'http://localhost:3000') +
+                  '/onboarding'
+                }
                 fontWeight="bold"
               >
                 Complete your ColorStack profile
@@ -52,7 +60,10 @@ export function ApplicationAcceptedEmail({
                   <b>
                     Bookmark your{' '}
                     <Email.Link
-                      href="https://app.colorstack.io"
+                      href={
+                        process.env.STUDENT_PROFILE_URL ||
+                        'http://localhost:3000'
+                      }
                       fontWeight="bold"
                     >
                       Member Profile
@@ -63,64 +74,62 @@ export function ApplicationAcceptedEmail({
               </li>
               <li>
                 <Email.Text marginBottom="8px" marginTop="8px">
-                  Explore upcoming events, open opportunities, compensation,
-                  resources & more.
+                  Explore upcoming events, open opportunities, resources & more.
                 </Email.Text>
               </li>
             </ul>
           </li>
 
-          <li>
-            <Email.Text>
-              <Email.Link
-                href="https://calendly.com/colorstack-onboarding-ambassador/onboarding"
-                fontWeight="bold"
-              >
-                Book your family onboarding session
-              </Email.Link>{' '}
-              to learn more about our programming & offerings, how to be an
-              engaged family member, and meet other new members! 📅
-            </Email.Text>
-          </li>
-
-          <li>
-            <Email.Text fontWeight="700">
-              Get involved with your local ColorStack chapter.
-            </Email.Text>
-
-            <ul>
+          {externalResources && (
+            <>
               <li>
-                <Email.Text marginBottom="8px" marginTop="8px">
-                  ColorStack has chapters at campuses across the US and Canada!
-                </Email.Text>
-              </li>
-              <li>
-                <Email.Text marginBottom="8px" marginTop="8px">
-                  Find out if there is a chapter on your campus{' '}
+                <Email.Text>
                   <Email.Link
-                    href="https://colorstack.notion.site/colorstack-chapters-list"
+                    href="https://calendly.com/colorstack-onboarding-ambassador/onboarding"
                     fontWeight="bold"
                   >
-                    here
-                  </Email.Link>
-                  .
+                    Book your family onboarding session
+                  </Email.Link>{' '}
+                  to learn more about our programming & offerings, how to be an
+                  engaged family member, and meet other new members! 📅
                 </Email.Text>
               </li>
-              <li>
-                <Email.Text marginBottom="8px" marginTop="8px">
-                  If you are a leader interested in starting a chapter, learn
-                  how to get started in your onboarding session.
-                </Email.Text>
-              </li>
-            </ul>
-          </li>
-        </ol>
 
-        <Email.Text>
-          Bookmarking and utilizing your Member Profile, attending an onboarding
-          session, and effectively joining our Slack will have you well on your
-          way to becoming a top ColorStack member in no time!
-        </Email.Text>
+              <li>
+                <Email.Text fontWeight="700">
+                  Get involved with your local ColorStack chapter.
+                </Email.Text>
+
+                <ul>
+                  <li>
+                    <Email.Text marginBottom="8px" marginTop="8px">
+                      ColorStack has chapters at campuses across the US and
+                      Canada!
+                    </Email.Text>
+                  </li>
+                  <li>
+                    <Email.Text marginBottom="8px" marginTop="8px">
+                      Find out if there is a chapter on your campus{' '}
+                      <Email.Link
+                        href="https://colorstack.notion.site/colorstack-chapters-list"
+                        fontWeight="bold"
+                      >
+                        here
+                      </Email.Link>
+                      .
+                    </Email.Text>
+                  </li>
+                  <li>
+                    <Email.Text marginBottom="8px" marginTop="8px">
+                      If you are a leader interested in starting a chapter,
+                      learn how to get started in your onboarding session.
+                    </Email.Text>
+                  </li>
+                </ul>
+              </li>
+            </>
+          )}
+        </ol>
 
         <Email.Text>
           Welcome to the family, and I look forward to connecting with you!
@@ -129,12 +138,14 @@ export function ApplicationAcceptedEmail({
 
         <Email.Signature type="jehron" />
 
-        <Email.Text>
-          <i>
-            PS: New members will receive an invitation to join our Slack
-            community after completing their live onboarding session.
-          </i>
-        </Email.Text>
+        {slack && (
+          <Email.Text>
+            <i>
+              PS: New members will receive an invitation to join our Slack
+              community after completing their live onboarding session.
+            </i>
+          </Email.Text>
+        )}
       </Email.Main>
     </Email.Template>
   );

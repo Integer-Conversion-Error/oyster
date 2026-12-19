@@ -1,10 +1,13 @@
 import { generatePath, redirect } from 'react-router';
 
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 import { getResumeBook } from '@oyster/core/resume-books';
 
 import { Route } from '@/shared/constants';
 
 export async function loader() {
+  if (!(await isFeatureFlagEnabled('resume_books')))
+    return redirect(Route['/home']);
   const resumeBook = await getResumeBook({
     select: ['resumeBooks.id'],
     where: {

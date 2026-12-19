@@ -18,7 +18,7 @@ import {
 } from '@oyster/email-templates';
 
 import { sendEmail as sendPostmarkEmail } from '@/infrastructure/postmark';
-import { getObject } from '@/infrastructure/s3';
+import { getFeatures } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { ENVIRONMENT } from '@/shared/env';
 import { getNodemailerTransporter } from '../shared/email.utils';
 
@@ -87,7 +87,7 @@ async function sendEmailWithPostmark(input: EmailTemplate) {
       };
     }),
     From: from,
-    HtmlBody: getHtml(input),
+    HtmlBody: await getHtml(input),
     ReplyTo: 'noreply@colorstack.org',
     Subject: getSubject(input),
     To: input.to,
@@ -112,7 +112,7 @@ async function sendEmailWithNodemailer(input: EmailTemplate) {
         filename: attachment.name,
       };
     }),
-    html: getHtml(input),
+    html: await getHtml(input),
     subject: getSubject(input),
     to: input.to,
   });
@@ -120,13 +120,29 @@ async function sendEmailWithNodemailer(input: EmailTemplate) {
   console.log(`[${input.name}]: Email sent to "${input.to}"! 📫`);
 }
 
-function getHtml(input: EmailTemplate): string {
+async function getHtml(input: EmailTemplate): Promise<string> {
+  const flags = [
+    'application-accepted',
+    'application-created',
+    'student-attended-onboarding',
+    'student-removed',
+    'primary-email-changed',
+  ].includes(input.name)
+    ? await getFeatures()
+    : undefined;
   const element = match(input)
     .with({ name: 'application-accepted' }, ({ data }) => {
-      return ApplicationAcceptedEmail(data);
+      return ApplicationAcceptedEmail({
+        ...data,
+        externalResources: flags?.external_resources,
+        slack: flags?.slack,
+      });
     })
     .with({ name: 'application-created' }, ({ data }) => {
-      return ApplicationCreatedEmail(data);
+      return ApplicationCreatedEmail({
+        ...data,
+        externalResources: flags?.external_resources,
+      });
     })
     .with({ name: 'application-rejected' }, ({ data }) => {
       return ApplicationRejectedEmail(data);
@@ -135,7 +151,11 @@ function getHtml(input: EmailTemplate): string {
       return OneTimeCodeSentEmail(data);
     })
     .with({ name: 'primary-email-changed' }, ({ data }) => {
-      return PrimaryEmailChangedEmail(data);
+      return PrimaryEmailChangedEmail({
+        ...data,
+        slack: flags?.slack,
+        mailchimp: flags?.mailchimp,
+      });
     })
     .with({ name: 'referral-accepted' }, ({ data }) => {
       return ReferralAcceptedEmail(data);
@@ -150,13 +170,19 @@ function getHtml(input: EmailTemplate): string {
       return StudentAnniversaryEmail(data);
     })
     .with({ name: 'student-attended-onboarding' }, ({ data }) => {
-      return StudentAttendedOnboardingEmail(data);
+      return StudentAttendedOnboardingEmail({
+        ...data,
+        externalResources: flags?.external_resources,
+      });
     })
     .with({ name: 'student-graduation' }, ({ data }) => {
       return StudentGraduationEmail(data);
     })
     .with({ name: 'student-removed' }, ({ data }) => {
-      return StudentRemovedEmail(data);
+      return StudentRemovedEmail({
+        ...data,
+        externalResources: flags?.external_resources,
+      });
     })
     .exhaustive();
 

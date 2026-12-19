@@ -18,6 +18,8 @@ import {
 import { match } from 'ts-pattern';
 
 import { countEventAttendees } from '@oyster/core/events/attendees';
+import { getFeatures } from '@oyster/core/feature-flags';
+import { useFeatures } from '@oyster/core/feature-flags/ui';
 import {
   countMessagesSent,
   getActiveStreakLeaderboard,
@@ -41,6 +43,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const id = user(session);
 
+  const flags = await getFeatures();
   const timezone = Timezone.parse(getTimezone(request));
 
   const [
@@ -52,12 +55,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     thisWeekActiveStatus,
     totalStudentsCount,
   ] = await Promise.all([
-    getActiveStreakLeaderboard(),
+    flags.slack_activity ? getActiveStreakLeaderboard() : [],
     getStudent(id),
     countEventAttendees({ studentId: id }),
-    countMessagesSent(id),
-    getRecentActiveStatuses(id, timezone),
-    getThisWeekActiveStatus(id, timezone),
+    flags.slack ? countMessagesSent(id) : 0,
+    flags.slack_activity ? getRecentActiveStatuses(id, timezone) : [],
+    flags.slack_activity
+      ? getThisWeekActiveStatus(id, timezone)
+      : ('inactive' as const),
     getTotalStudentsCount(),
   ]);
 
@@ -227,38 +232,55 @@ async function getTotalStudentsCount() {
 }
 
 export default function HomeLayout() {
+  const flags = useFeatures();
   const { student } = useLoaderData<typeof loader>();
+  const showResources = flags.external_resources || flags.merchandise;
 
   return (
     <>
       <Text variant="2xl">Hey, {student.firstName}! 👋</Text>
 
-      <div className="grid grid-cols-1 items-start gap-4 @[900px]:grid-cols-2 @[1500px]:grid-cols-3">
+      <div
+        className={cx(
+          'grid grid-cols-1 items-start gap-4',
+          showResources && '@[900px]:grid-cols-2',
+          flags.slack_activity &&
+            (showResources ? '@[1500px]:grid-cols-3' : '@[1500px]:grid-cols-2')
+        )}
+      >
         <Home.Column>
-          {student.showOnboardingSessionCard && <OnboardingSessionCard />}
-          <ActiveStatusCard />
+          {flags.external_resources && student.showOnboardingSessionCard && (
+            <OnboardingSessionCard />
+          )}
+          {flags.slack_activity && <ActiveStatusCard />}
 
           <div className="gap-[inherit] @container">
             <div className="grid grid-cols-1 gap-[inherit] @[420px]:grid-cols-2">
               <MemberNumberCard />
               <TotalCommunityMemberCard />
               <EventsAttendedCard />
-              <MessagesSentCard />
+              {flags.slack && <MessagesSentCard />}
             </div>
           </div>
 
-          <LeaderboardCard className="@[1500px]:hidden" />
+          {flags.slack_activity && (
+            <LeaderboardCard className="@[1500px]:hidden" />
+          )}
         </Home.Column>
 
-        <Home.Column className="hidden @[1500px]:flex">
-          <LeaderboardCard />
-        </Home.Column>
+        {flags.slack_activity && (
+          <Home.Column className="hidden @[1500px]:flex">
+            <LeaderboardCard />
+          </Home.Column>
+        )}
 
-        <Home.Column>
-          <ImportantResourcesCard />
-          <SocialsCard />
-          <MerchStoreCard />
-        </Home.Column>
+        {showResources && (
+          <Home.Column>
+            {flags.external_resources && <ImportantResourcesCard />}
+            {flags.external_resources && <SocialsCard />}
+            {flags.merchandise && <MerchStoreCard />}
+          </Home.Column>
+        )}
       </div>
 
       <MemberProfileTour />
@@ -337,8 +359,7 @@ function OnboardingSessionCard() {
       <Card.Title>Attend an Onboarding Session</Card.Title>
 
       <Card.Description>
-        Learn more about ColorStack, meet other members and gain access to our
-        Slack workspace!
+        Meet other members and learn more about the community.
       </Card.Description>
 
       <Button.Group>
@@ -446,6 +467,8 @@ function LeaderboardItemLabel({ weeks }: { weeks: number }) {
 }
 
 function ImportantResourcesCard() {
+  const flags = useFeatures();
+
   return (
     <Card>
       <Card.Title>Important Resources</Card.Title>
@@ -472,12 +495,14 @@ function ImportantResourcesCard() {
           YouTube Channel
         </ResourceItem>
 
-        <ResourceItem
-          description="Show off your ColorStack pride with our new merch collection!"
-          href="https://colorstackmerch.org"
-        >
-          Merch Store
-        </ResourceItem>
+        {flags.merchandise && (
+          <ResourceItem
+            description="Show off your ColorStack pride with our new merch collection!"
+            href="https://colorstackmerch.org"
+          >
+            Merch Store
+          </ResourceItem>
+        )}
 
         <ResourceItem
           description="Don't act a fool. Abide by our Code of Conduct!"

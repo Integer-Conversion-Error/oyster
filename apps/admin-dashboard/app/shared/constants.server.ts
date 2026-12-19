@@ -6,17 +6,17 @@ const EnvironmentVariable = z.string().trim().min(1);
 
 const BaseEnvironmentConfig = z.object({
   ADMIN_DASHBOARD_URL: EnvironmentVariable,
-  AIRTABLE_API_KEY: EnvironmentVariable,
-  AIRTABLE_FAMILY_BASE_ID: EnvironmentVariable,
-  AIRTABLE_MEMBERS_TABLE_ID: EnvironmentVariable,
-  AIRTABLE_RESUME_BOOKS_BASE_ID: EnvironmentVariable,
+  AIRTABLE_API_KEY: z.string().optional(),
+  AIRTABLE_FAMILY_BASE_ID: z.string().optional(),
+  AIRTABLE_MEMBERS_TABLE_ID: z.string().optional(),
+  AIRTABLE_RESUME_BOOKS_BASE_ID: z.string().optional(),
   API_URL: EnvironmentVariable,
   DATABASE_URL: EnvironmentVariable,
   ENVIRONMENT: z.nativeEnum(Environment),
   GITHUB_TOKEN: EnvironmentVariable,
   GOOGLE_CLIENT_ID: EnvironmentVariable,
   GOOGLE_CLIENT_SECRET: EnvironmentVariable,
-  GOOGLE_DRIVE_RESUME_BOOKS_FOLDER_ID: EnvironmentVariable,
+  GOOGLE_DRIVE_RESUME_BOOKS_FOLDER_ID: z.string().optional(),
   JWT_SECRET: EnvironmentVariable,
   REDIS_URL: EnvironmentVariable,
   SENTRY_DSN: EnvironmentVariable,
@@ -26,14 +26,9 @@ const BaseEnvironmentConfig = z.object({
 
 const EnvironmentConfig = z.discriminatedUnion('ENVIRONMENT', [
   BaseEnvironmentConfig.partial({
-    AIRTABLE_API_KEY: true,
-    AIRTABLE_FAMILY_BASE_ID: true,
-    AIRTABLE_MEMBERS_TABLE_ID: true,
-    AIRTABLE_RESUME_BOOKS_BASE_ID: true,
     GITHUB_TOKEN: true,
     GOOGLE_CLIENT_ID: true,
     GOOGLE_CLIENT_SECRET: true,
-    GOOGLE_DRIVE_RESUME_BOOKS_FOLDER_ID: true,
     SENTRY_DSN: true,
     STUDENT_PROFILE_URL: true,
   }).extend({

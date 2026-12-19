@@ -2,14 +2,7 @@ import { z } from 'zod';
 
 import { BooleanInput, Entity } from '@oyster/types';
 
-export type FeatureFlagName =
-  | 'chatbot'
-  | 'compensation'
-  | 'family_application'
-  | 'peer_help'
-  | 'points_page'
-  | 'send_slack_messages'
-  | 'slack_emoji_updates';
+export type { FeatureFlagName } from './features';
 
 // Domain
 

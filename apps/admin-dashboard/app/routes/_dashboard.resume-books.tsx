@@ -15,6 +15,7 @@ import {
   useLoaderData,
 } from 'react-router';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import { listResumeBooks } from '@oyster/core/resume-books';
 import {
   Dashboard,
@@ -240,3 +241,5 @@ function ResumeBookDropdown({
     </Dropdown.Root>
   );
 }
+
+export const unstable_middleware = featureMiddleware('resume_books');

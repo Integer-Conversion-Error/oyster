@@ -24,7 +24,7 @@ import {
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
-import { listQueueNames } from '@oyster/core/bull';
+import { isJobEnabled, listQueueNames } from '@oyster/core/bull';
 import {
   cx,
   Dashboard,
@@ -213,6 +213,9 @@ export async function action({ params, request }: ActionFunctionArgs) {
       if (!job) {
         throw new Response(null, { status: 404 });
       }
+
+      if (!(await isJobEnabled(job.name, job.data)))
+        throw new Response('Feature disabled', { status: 404 });
 
       return queue.add(job.name, job.data);
     })

@@ -30,6 +30,8 @@
     "./gamification": "./src/modules/gamification/gamification.ts",
     "./gamification/types": "./src/modules/gamification/gamification.types.ts",
     "./gamification/ui": "./src/modules/gamification/gamification.ui.tsx",
+    "./feature-flags": "./src/modules/feature-flags/queries/is-feature-flag-enabled.ts",
+    "./feature-flags/ui": "./src/modules/feature-flags/use-features.ts",
     "./github": "./src/modules/github.ts",
     "./linkedin": "./src/modules/linkedin.ts",
     "./location": "./src/modules/location/location.ts",

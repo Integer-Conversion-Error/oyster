@@ -13,6 +13,7 @@ import {
 import { match } from 'ts-pattern';
 import { z } from 'zod';
 
+import { featureMiddleware } from '@oyster/core/feature-flags';
 import {
   getPointsLeaderboard,
   getTotalPoints,
@@ -720,3 +721,5 @@ export function ErrorBoundary() {
 // Progress Bar
 // Daily
 // Chart
+
+export const unstable_middleware = featureMiddleware('points_page');

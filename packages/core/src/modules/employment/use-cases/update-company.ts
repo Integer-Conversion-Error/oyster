@@ -33,7 +33,7 @@ export async function updateCompany({
   let linkedinId: string | undefined;
   let resolvedLinkedInSlug: string | undefined;
 
-  if (linkedinSlug && isApifyConfigured()) {
+  if (linkedinSlug && (await isApifyConfigured())) {
     try {
       const companyFromLinkedIn = await fetchCompanyFromLinkedIn(linkedinSlug);
 

@@ -9,6 +9,7 @@ import {
   OAuthCodeState,
   saveGoogleDriveCredentials,
 } from '@oyster/core/api';
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 import { track } from '@oyster/core/mixpanel';
 import { getRootDomainFromHostname } from '@oyster/utils';
 
@@ -60,6 +61,8 @@ export async function handleGoogleOauth(req: BunRequest) {
 // This route is used to save the credentials to access the Google Drive API
 // on behalf of the user.
 export async function handleGoogleDriveOauth(req: BunRequest) {
+  if (!(await isFeatureFlagEnabled('resume_books')))
+    return new Response('Not Found', { status: 404 });
   const { searchParams } = new URL(req.url);
   const result = OAuthSearchParams.safeParse(searchParams);
 
@@ -134,6 +137,8 @@ export async function handleLinkedInOauth(req: BunRequest) {
 }
 
 export async function handleSlackOauth(req: BunRequest) {
+  if (!(await isFeatureFlagEnabled('slack')))
+    return new Response('Not Found', { status: 404 });
   const { searchParams } = new URL(req.url);
   const result = OAuthSearchParams.safeParse(searchParams);
 
