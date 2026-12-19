@@ -17,7 +17,7 @@ export function ApplicationCreatedEmail({
         <Email.Text>Hi {firstName},</Email.Text>
 
         <Email.Text>
-          Thank you so much for applying to join the ColorStack family. We've
+          Thank you so much for applying to join the TurkStack family. We've
           received your application and will provide you with an update soon.
         </Email.Text>
 

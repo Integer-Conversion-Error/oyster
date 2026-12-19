@@ -16,14 +16,14 @@ export function PrimaryEmailChangedEmail({
   return (
     <Email.Template>
       <Email.Preview>
-        Heads up - your ColorStack primary email changed!
+        Heads up - your TurkStack primary email changed!
       </Email.Preview>
 
       <Email.Main>
         <Email.Text>Hi {firstName},</Email.Text>
 
         <Email.Text>
-          Your ColorStack primary email has changed from <b>{previousEmail}</b>{' '}
+          Your TurkStack primary email has changed from <b>{previousEmail}</b>{' '}
           to <b>{newEmail}</b>.
         </Email.Text>
 
@@ -49,11 +49,8 @@ export function PrimaryEmailChangedEmail({
         </ul>
 
         <Email.Text>
-          If you didn't request this change, please email us at{' '}
-          <Email.Link href="mailto:membership@colorstack.org">
-            membership@colorstack.org
-          </Email.Link>
-          .
+          If you didn't request this change, reply to this email to reach our
+          team.
         </Email.Text>
 
         <Email.Signature />

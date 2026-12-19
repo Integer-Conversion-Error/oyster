@@ -12,15 +12,15 @@ export function ReferralSentEmail({
   return (
     <Email.Template>
       <Email.Preview>
-        {referrerFirstName} {referrerLastName} referred you to join ColorStack!
+        {referrerFirstName} {referrerLastName} referred you to join TurkStack!
       </Email.Preview>
 
       <Email.Main>
         <Email.Text>Hi {firstName},</Email.Text>
 
         <Email.Text>
-          {referrerFirstName} {referrerLastName} referred you to join
-          ColorStack! Apply to join our community by clicking the button below.
+          {referrerFirstName} {referrerLastName} referred you to join TurkStack!
+          Apply to join our community by clicking the button below.
         </Email.Text>
 
         <Email.Button href={applicationUri}>Apply Now</Email.Button>

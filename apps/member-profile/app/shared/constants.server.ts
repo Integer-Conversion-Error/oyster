@@ -65,6 +65,7 @@ const EnvironmentConfig = z.discriminatedUnion('ENVIRONMENT', [
   }),
   BaseEnvironmentConfig.extend({
     ENVIRONMENT: z.literal(Environment.PRODUCTION),
+    POSTMARK_FROM_EMAIL: z.string().trim().email(),
     POSTMARK_API_TOKEN: EnvironmentVariable,
   }),
 ]);

@@ -11,7 +11,7 @@ export function StudentGraduationEmail({
   return (
     <Email.Template>
       <Email.Preview>
-        Add a secondary email to your ColorStack account before you graduate! 🚨
+        Add a secondary email to your TurkStack account before you graduate! 🚨
       </Email.Preview>
 
       <Email.Main>
@@ -22,7 +22,7 @@ export function StudentGraduationEmail({
           <span style={{ fontWeight: 'bold' }}>
             add a secondary email address
           </span>{' '}
-          to keep access to your ColorStack account! 🚨
+          to keep access to your TurkStack account! 🚨
         </Email.Text>
 
         <Email.Button href={memberProfileUrl + '/profile/emails'}>

@@ -17,7 +17,7 @@ export function StudentAttendedOnboardingEmail({
   return (
     <Email.Template>
       <Email.Preview>
-        Thanks for attending your ColorStack onboarding session! Here's what's
+        Thanks for attending your TurkStack onboarding session! Here's what's
         next for you:
       </Email.Preview>
 
@@ -25,7 +25,7 @@ export function StudentAttendedOnboardingEmail({
         <Email.Text>Hi {firstName},</Email.Text>
 
         <Email.Text>
-          Thank you for attending your ColorStack onboarding session! We're
+          Thank you for attending your TurkStack onboarding session! We're
           excited to have you be an active member in our community.
         </Email.Text>
 
@@ -48,9 +48,9 @@ export function StudentAttendedOnboardingEmail({
         {studentsInSession.length > 0 && (
           <>
             <Email.Text>
-              Additionally, here are your fellow ColorStack members that
-              attended your onboarding session. Be sure to connect with them on
-              LinkedIn and stay in touch! 🤝
+              Additionally, here are your fellow TurkStack members that attended
+              your onboarding session. Be sure to connect with them on LinkedIn
+              and stay in touch! 🤝
             </Email.Text>
 
             <ul>
