@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { match } from 'ts-pattern';
 
 import { db } from '@oyster/db';
@@ -21,6 +22,7 @@ export async function sendOneTimeCode({
       return db
         .selectFrom('admins')
         .select(['admins.id', 'admins.firstName'])
+        .where('admins.deletedAt', 'is', null)
         .where('admins.email', 'ilike', email)
         .executeTakeFirst();
     })
@@ -67,7 +69,7 @@ export async function sendOneTimeCode({
       email,
       id: id(),
       purpose,
-      value: Math.random().toString().slice(-6),
+      value: randomInt(1_000_000).toString().padStart(6, '0'),
     })
     .executeTakeFirstOrThrow();
 
@@ -78,14 +80,22 @@ export async function sendOneTimeCode({
   );
 
   if (!IS_DEVELOPMENT) {
-    await sendEmail({
-      to: email,
-      name: 'one-time-code-sent',
-      data: {
-        code: oneTimeCode.value,
-        firstName: entity.firstName!,
-      },
-    });
+    try {
+      await sendEmail({
+        to: email,
+        name: 'one-time-code-sent',
+        data: {
+          code: oneTimeCode.value,
+          firstName: entity.firstName!,
+        },
+      });
+    } catch (error) {
+      await db
+        .deleteFrom('oneTimeCodes')
+        .where('id', '=', oneTimeCode.id)
+        .execute();
+      throw error;
+    }
   }
 
   return {

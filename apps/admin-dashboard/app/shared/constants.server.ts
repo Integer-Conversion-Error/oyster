@@ -13,23 +13,19 @@ const BaseEnvironmentConfig = z.object({
   API_URL: EnvironmentVariable,
   DATABASE_URL: EnvironmentVariable,
   ENVIRONMENT: z.nativeEnum(Environment),
-  GITHUB_TOKEN: EnvironmentVariable,
-  GOOGLE_CLIENT_ID: EnvironmentVariable,
-  GOOGLE_CLIENT_SECRET: EnvironmentVariable,
+  GITHUB_TOKEN: EnvironmentVariable.optional(),
+  GOOGLE_CLIENT_ID: EnvironmentVariable.optional(),
+  GOOGLE_CLIENT_SECRET: EnvironmentVariable.optional(),
   GOOGLE_DRIVE_RESUME_BOOKS_FOLDER_ID: z.string().optional(),
   JWT_SECRET: EnvironmentVariable,
   REDIS_URL: EnvironmentVariable,
-  SENTRY_DSN: EnvironmentVariable,
+  SENTRY_DSN: EnvironmentVariable.optional(),
   SESSION_SECRET: EnvironmentVariable,
   STUDENT_PROFILE_URL: EnvironmentVariable,
 });
 
 const EnvironmentConfig = z.discriminatedUnion('ENVIRONMENT', [
   BaseEnvironmentConfig.partial({
-    GITHUB_TOKEN: true,
-    GOOGLE_CLIENT_ID: true,
-    GOOGLE_CLIENT_SECRET: true,
-    SENTRY_DSN: true,
     STUDENT_PROFILE_URL: true,
   }).extend({
     ENVIRONMENT: z.literal(Environment.DEVELOPMENT),

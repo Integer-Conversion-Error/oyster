@@ -32,6 +32,10 @@ type SendEmailInput = {
  * @see https://postmarkapp.com/developer/api/email-api#send-a-single-email
  */
 export async function sendEmail(input: SendEmailInput) {
+  if (!POSTMARK_API_TOKEN || POSTMARK_API_TOKEN === 'POSTMARK_API_TEST') {
+    throw new Error('Email delivery is not configured yet.');
+  }
+
   const response = await fetch(`${POSTMARK_API_URL}/email`, {
     method: 'POST',
     body: JSON.stringify(input),
@@ -42,20 +46,18 @@ export async function sendEmail(input: SendEmailInput) {
     },
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
 
-  if (!response.ok) {
-    reportException(
-      new Error(`Failed to send Postmark email to "${input.To}".`),
-      {
-        data,
-        input,
-        status: response.status,
-        statusText: response.statusText,
-      }
-    );
+  if (!response.ok || data?.ErrorCode !== 0) {
+    // The body may contain a sign-in code. Never log the payload or response.
+    const error = new Error('Email delivery failed. Please try again later.');
 
-    return;
+    reportException(error, {
+      status: response.status,
+      errorCode:
+        typeof data?.ErrorCode === 'number' ? data.ErrorCode : undefined,
+    });
+    throw error;
   }
 }
 
