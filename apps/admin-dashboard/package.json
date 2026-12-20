@@ -10,7 +10,7 @@
     "dev": "react-router dev",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "start": "NODE_OPTIONS='--import ./app/instrument.server.mjs' react-router-serve ./build/server/index.js",
+    "start": "bun ./scripts/bootstrap-owners.ts && NODE_OPTIONS='--import ./app/instrument.server.mjs' react-router-serve ./build/server/index.js",
     "type-check": "react-router typegen && tsc --noEmit"
   },
   "dependencies": {

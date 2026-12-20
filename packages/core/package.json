@@ -10,6 +10,7 @@
     "./member-profile/server": "./src/member-profile.server.ts",
     "./member-profile/ui": "./src/member-profile.ui.ts",
     "./admins": "./src/modules/admins/admins.ts",
+    "./admins/bootstrap": "./src/modules/admins/bootstrap-owners.ts",
     "./admins/types": "./src/modules/admins/admins.types.ts",
     "./admins/ui": "./src/modules/admins/admins.ui.tsx",
     "./applications": "./src/modules/applications/applications.ts",
