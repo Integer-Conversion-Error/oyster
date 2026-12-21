@@ -131,23 +131,15 @@ answered (Anthropic).
 **Code:** `packages/core/src/infrastructure/pinecone.ts`. Part of the same
 chatbot pipeline as Anthropic/OpenAI/Cohere above.
 
-### Postmark
+### Resend and Postmark
 
-**Powers:** production transactional email — application accepted/rejected,
-one-time login codes, referral emails, resume-submission confirmations,
-student anniversary/graduation/removal notices, email-changed notices. Also
-used to check whether a member's email has bounced, which gates certain
-application flows.
+Production email includes sign-in codes, application decisions, referral
+messages and member notifications. See [email setup](./how-to-enable-emails.md)
+for provider selection, bounce handling and rollback.
 
-**Code:** `packages/core/src/infrastructure/postmark.ts` (`sendEmail`,
-`hasEmailBounced`), dispatched from
+`packages/core/src/infrastructure/transactional-email.ts` handles delivery
+and reports failures to the caller. Templates are rendered in
 `notifications/use-cases/send-email.ts`.
-
-Worth noting: a failed send just logs to Sentry and swallows the error
-rather than throwing, so emails can quietly stop sending with no loud
-failure signal — the same blind spot pattern behind the BullMQ outage
-already documented in
-[`handoff-known-considerations.md`](./handoff-known-considerations.md).
 
 ### Sentry
 

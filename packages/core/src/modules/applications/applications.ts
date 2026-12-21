@@ -15,7 +15,7 @@ import {
   ApplicationBullJob,
   type GetBullJobData,
 } from '@/infrastructure/bull.types';
-import { hasEmailBounced } from '@/infrastructure/postmark';
+import { hasEmailBounced } from '@/infrastructure/transactional-email';
 import {
   type ApplicationRejectionReason,
   ApplicationStatus,
