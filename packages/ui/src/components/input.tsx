@@ -11,6 +11,7 @@ export type InputProps = Pick<
   | 'disabled'
   | 'form'
   | 'id'
+  | 'list'
   | 'max'
   | 'min'
   | 'name'

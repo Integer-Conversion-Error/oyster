@@ -8,6 +8,7 @@ import {
   OneTimeCode,
   OneTimeCodePurpose,
 } from '@/modules/authentication/authentication.types';
+import { IS_DEVELOPMENT } from '@/shared/env';
 
 export const SendEmailCodeInput = OneTimeCode.pick({
   email: true,
@@ -41,7 +42,7 @@ export async function sendEmailCode(
         email: input.email,
         id: id(),
         purpose: OneTimeCodePurpose.ADD_STUDENT_EMAIL,
-        value: Math.random().toString().slice(-6),
+        value: IS_DEVELOPMENT ? '000000' : Math.random().toString().slice(-6),
         studentId,
       })
       .executeTakeFirstOrThrow();
@@ -61,6 +62,10 @@ export async function sendEmailCode(
 
     return [oneTimeCode, student];
   });
+
+  if (IS_DEVELOPMENT) {
+    return;
+  }
 
   job('notification.email.send', {
     to: oneTimeCode.email,

@@ -34,7 +34,7 @@ export default function RecapLeaderboard() {
       <Recap.Header>
         <Recap.Title>Leaderboard 🏆</Recap.Title>
         <Recap.Description>
-          The top point earners in the ColorStack Family this week.
+          The top point earners in the TurkStack Family this week.
         </Recap.Description>
       </Recap.Header>
 

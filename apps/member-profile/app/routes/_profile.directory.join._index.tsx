@@ -17,7 +17,7 @@ export default function JoinDirectoryIntroduction() {
     <>
       <Modal.Description>
         The Member Directory is the best way to find and connect with other
-        ColorStack members. By joining, you'll be able to filter for members by
+        TurkStack members. By joining, you'll be able to filter for members by
         school, location, where they work and more. To get started, we'll just
         need a few more details about you.
       </Modal.Description>

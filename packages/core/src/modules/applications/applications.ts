@@ -458,7 +458,7 @@ export async function apply(input: ApplyInput) {
         otherDemographics: input.otherDemographics,
         otherMajor: input.otherMajor,
         otherSchool: input.otherSchool,
-        race: input.race,
+        race: [],
         referralId,
         schoolId: input.schoolId,
         status: ApplicationStatus.PENDING,
@@ -725,7 +725,6 @@ type ApplicationForDecision = Pick<
   | 'id'
   | 'linkedInUrl'
   | 'major'
-  | 'race'
   | 'schoolId'
 >;
 

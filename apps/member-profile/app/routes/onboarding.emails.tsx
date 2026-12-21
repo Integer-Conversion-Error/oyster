@@ -111,7 +111,7 @@ export default function OnboardingEmailForm() {
       </Field>
 
       <Field
-        description="Add your personal email so that you can still log in to ColorStack even after you graduate and no longer have access to your school email."
+        description="Add your personal email so that you can still log in to TurkStack even after you graduate and no longer have access to your school email."
         error={errors.email}
         label="Secondary Email"
         labelFor="email"

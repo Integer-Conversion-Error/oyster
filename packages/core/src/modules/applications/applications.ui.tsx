@@ -5,11 +5,9 @@ import {
   FORMATTED_DEMOGRAPHICS,
   FORMATTED_GENDER,
   FORMATTED_OTHER_DEMOGRAPHICS,
-  FORMATTED_RACE,
   type Gender,
   Major,
   type OtherDemographic,
-  type Race,
 } from '@oyster/types';
 import {
   Checkbox,
@@ -80,7 +78,7 @@ Application.ContributionField = function ContributionField({
     <Field
       description="As a member, you'll have access to our opportunities and resources, but we're committed to welcoming students who will actively contribute to and strengthen our community."
       error={error}
-      label="Why are you interested in joining the ColorStack family? How do you plan to contribute to the community?"
+      label="Why are you interested in joining TurkStack? How do you plan to contribute to the community?"
       labelFor={name}
       required
     >
@@ -140,7 +138,7 @@ Application.EmailField = function EmailField({
 
   return (
     <Field
-      description="Must be a valid .edu email. If your email is invalid, your application will automatically be rejected. Please make sure to check for typos!"
+      description="Use your school email, such as a .edu.tr, .edu or .ca address. Check that you can receive mail there."
       error={error}
       label="Email"
       labelFor={name}
@@ -208,7 +206,7 @@ Application.GoalsField = function GoalsField({
   return (
     <Field
       error={error}
-      label="In what ways have you helped create space, opportunity, or support for Black and Latinx communities? Please provide specific examples of your personal experience."
+      label="How have you helped others learn or find opportunities in technology? Share a specific example."
       labelFor={name}
       required
     >
@@ -488,44 +486,6 @@ Application.OtherSchoolField = function OtherSchoolField({
         readOnly={readOnly}
         required
       />
-    </Field>
-  );
-};
-
-const RACES_IN_ORDER: Race[] = [
-  'black',
-  'hispanic',
-  'native_american',
-  'other',
-  'white',
-  'asian',
-  'middle_eastern',
-];
-
-Application.RaceField = function RaceField({
-  defaultValue,
-  error,
-  name,
-}: FieldProps<Race[]>) {
-  const { readOnly } = useContext(ApplicationContext);
-
-  return (
-    <Field error={error} label="Race & Ethnicity" labelFor={name} required>
-      <Checkbox.Group>
-        {RACES_IN_ORDER.map((value: Race) => {
-          return (
-            <Checkbox
-              key={value}
-              defaultChecked={defaultValue?.includes(value)}
-              id={name + value}
-              label={FORMATTED_RACE[value]}
-              name={name}
-              readOnly={readOnly}
-              value={value}
-            />
-          );
-        })}
-      </Checkbox.Group>
     </Field>
   );
 };

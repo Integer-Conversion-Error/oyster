@@ -1,14 +1,6 @@
 import dayjs from 'dayjs';
 import type { PropsWithChildren } from 'react';
-import {
-  ExternalLink,
-  GitHub,
-  type Icon,
-  Instagram,
-  Linkedin,
-  Twitter,
-  Youtube,
-} from 'react-feather';
+import { ExternalLink } from 'react-feather';
 import {
   Link,
   type LoaderFunctionArgs,
@@ -231,10 +223,14 @@ async function getTotalStudentsCount() {
   return count;
 }
 
+const onboardingUrl = import.meta.env.VITE_ONBOARDING_URL;
+const storeUrl = import.meta.env.VITE_MERCH_STORE_URL;
+
 export default function HomeLayout() {
   const flags = useFeatures();
   const { student } = useLoaderData<typeof loader>();
-  const showResources = flags.external_resources || flags.merchandise;
+  const showResources =
+    flags.external_resources || (flags.merchandise && !!storeUrl);
 
   return (
     <>
@@ -249,9 +245,9 @@ export default function HomeLayout() {
         )}
       >
         <Home.Column>
-          {flags.external_resources && student.showOnboardingSessionCard && (
-            <OnboardingSessionCard />
-          )}
+          {flags.external_resources &&
+            onboardingUrl &&
+            student.showOnboardingSessionCard && <OnboardingSessionCard />}
           {flags.slack_activity && <ActiveStatusCard />}
 
           <div className="gap-[inherit] @container">
@@ -282,8 +278,7 @@ export default function HomeLayout() {
         {showResources && (
           <Home.Column>
             {flags.external_resources && <ImportantResourcesCard />}
-            {flags.external_resources && <SocialsCard />}
-            {flags.merchandise && <MerchStoreCard />}
+            {flags.merchandise && storeUrl && <MerchStoreCard />}
           </Home.Column>
         )}
       </div>
@@ -369,10 +364,7 @@ function OnboardingSessionCard() {
 
       <Button.Group>
         <Button.Slot variant="primary">
-          <Link
-            target="_blank"
-            to="https://calendly.com/colorstack-onboarding-ambassador/onboarding"
-          >
+          <Link target="_blank" to={onboardingUrl}>
             Book Onboarding Session <ExternalLink size={16} />
           </Link>
         </Button.Slot>
@@ -472,48 +464,18 @@ function LeaderboardItemLabel({ weeks }: { weeks: number }) {
 }
 
 function ImportantResourcesCard() {
-  const flags = useFeatures();
-
   return (
     <Card>
-      <Card.Title>Important Resources</Card.Title>
-
+      <Card.Title>TurkStack Resources</Card.Title>
       <ul className="flex flex-col gap-3">
         <ResourceItem
-          description="A collection of career, community, and academic related resources."
-          href="https://wiki.colorstack.org/the-colorstack-family"
+          href="/resources"
+          description="Explore resources shared by members."
         >
-          Member Wiki
+          Member Resources
         </ResourceItem>
-
-        <ResourceItem
-          description="A list of ColorStack chapters across the nation."
-          href="https://colorstack.notion.site/colorstack-chapters-list"
-        >
-          Chapters
-        </ResourceItem>
-
-        <ResourceItem
-          description="A collection of our past event recordings. Don't miss a beat!"
-          href="https://youtube.com/@colorstackinc.2266"
-        >
-          YouTube Channel
-        </ResourceItem>
-
-        {flags.merchandise && (
-          <ResourceItem
-            description="Show off your ColorStack pride with our new merch collection!"
-            href="https://colorstackmerch.org"
-          >
-            Merch Store
-          </ResourceItem>
-        )}
-
-        <ResourceItem
-          description="Don't act a fool. Abide by our Code of Conduct!"
-          href="https://wiki.colorstack.org/the-colorstack-family/community/code-of-conduct/code-of-conduct"
-        >
-          Code of Conduct
+        <ResourceItem href="https://github.com/Integer-Conversion-Error/turkstack">
+          TurkStack on GitHub
         </ResourceItem>
       </ul>
     </Card>
@@ -538,99 +500,24 @@ function ResourceItem({
   );
 }
 
-function SocialsCard() {
-  return (
-    <Card>
-      <Card.Title>ColorStack Socials</Card.Title>
-
-      <Card.Description>
-        Be sure to follow us on all our socials to stay up to date with what's
-        happening in ColorStack.
-      </Card.Description>
-
-      <ul className="flex gap-4">
-        <SocialItem
-          Icon={Linkedin}
-          href="https://linkedin.com/company/colorstack"
-        />
-
-        <SocialItem
-          Icon={Instagram}
-          href="https://instagram.com/colorstackorg"
-        />
-
-        <SocialItem Icon={Twitter} href="https://twitter.com/colorstackorg" />
-
-        <SocialItem Icon={GitHub} href="https://github.com/colorstackorg" />
-
-        <SocialItem
-          Icon={Youtube}
-          href="https://youtube.com/@colorstackinc.2266"
-        />
-      </ul>
-    </Card>
-  );
-}
-
-function SocialItem({
-  href,
-  Icon,
-}: PropsWithChildren<Pick<HTMLAnchorElement, 'href'> & { Icon: Icon }>) {
-  return (
-    <li>
-      <a href={href} target="_blank">
-        <Icon className="text-primary" size={28} />
-      </a>
-    </li>
-  );
-}
-
 function MerchStoreCard() {
   return (
     <Card>
       <Card.Title>Merch Store</Card.Title>
 
       <Card.Description>
-        Show off your pride as a member of the ColorStack community with our new
+        Show off your pride as a member of the TurkStack community with our new
         merch collection!
       </Card.Description>
 
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] items-center gap-4">
-        <MerchStoreItem
-          alt="ColorStack Shirt #1"
-          src="/images/colorstack-shirt-black-1.png"
-        />
-
-        <MerchStoreItem
-          alt="ColorStack Notebook"
-          src="/images/colorstack-notebook-navy.png"
-        />
-
-        <MerchStoreItem
-          alt="ColorStack Shirt #2"
-          src="/images/colorstack-shirt-black-2.png"
-        />
-      </ul>
-
       <Button.Group>
         <Button.Slot variant="primary">
-          <a href="https://colorstackmerch.org" target="_blank" rel="noopener">
+          <a href={storeUrl} target="_blank" rel="noopener">
             Shop Now <ExternalLink size={20} />
           </a>
         </Button.Slot>
       </Button.Group>
     </Card>
-  );
-}
-
-function MerchStoreItem(props: Pick<HTMLImageElement, 'alt' | 'src'>) {
-  return (
-    <li className="rounded-lg border border-gray-100">
-      <img
-        className="mx-auto aspect-square min-w-[120px] rounded-[inherit]"
-        {...props}
-      />
-    </li>
   );
 }
 

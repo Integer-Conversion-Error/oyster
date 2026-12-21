@@ -5,7 +5,6 @@ import { db } from '@oyster/db';
 import {
   FORMATTED_DEMOGRAPHICS,
   FORMATTED_GENDER,
-  FORMATTED_RACE,
   Student,
 } from '@oyster/types';
 import { id } from '@oyster/utils';
@@ -96,7 +95,6 @@ const AirtableMemberRecord = Student.pick({
   linkedInUrl: true,
   graduationYear: true,
   otherDemographics: true,
-  race: true,
 }).extend({
   graduationMonth: z.number().nullable(),
   school: z.string().optional(),
@@ -127,7 +125,6 @@ async function createAirtableMemberRecord({
       'lastName',
       'linkedInUrl',
       'otherDemographics',
-      'race',
       'students.id',
       (eb) => {
         return eb.fn
@@ -150,7 +147,6 @@ async function createAirtableMemberRecord({
       'First Name': record.firstName,
       'Last Name': record.lastName,
       'LinkedIn Profile/URL': record.linkedInUrl,
-      'Race & Ethnicity': record.race.map((race) => FORMATTED_RACE[race]),
       Gender: FORMATTED_GENDER[record.gender],
       'Member Type': 'Full Member',
       'Quality of Life': record.otherDemographics.map((demographic) => {

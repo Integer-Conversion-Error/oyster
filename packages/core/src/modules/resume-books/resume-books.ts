@@ -2,8 +2,7 @@ import dayjs from 'dayjs';
 import { type SelectExpression } from 'kysely';
 import { match } from 'ts-pattern';
 
-import { type DB, db, point } from '@oyster/db';
-import { FORMATTED_RACE, Race } from '@oyster/types';
+import { type DB, db } from '@oyster/db';
 import { id, run } from '@oyster/utils';
 
 import { job } from '@/infrastructure/bull';
@@ -612,23 +611,7 @@ async function getResumeBookAirtableFields({
       name: 'Last Name',
       type: 'singleLineText',
     },
-    {
-      name: 'Race',
-      options: {
-        choices: [
-          Race.BLACK,
-          Race.HISPANIC,
-          Race.NATIVE_AMERICAN,
-          Race.MIDDLE_EASTERN,
-          Race.ASIAN,
-          Race.WHITE,
-          Race.OTHER,
-        ].map((race) => {
-          return { name: FORMATTED_RACE[race] };
-        }),
-      },
-      type: 'multipleSelects',
-    },
+
     {
       name: 'Education Level',
       options: {
@@ -672,11 +655,7 @@ async function getResumeBookAirtableFields({
       options: { choices: locationOptions },
       type: 'singleSelect',
     },
-    {
-      name: 'Hometown',
-      options: { choices: locationOptions },
-      type: 'singleSelect',
-    },
+
     {
       name: 'Role Interest',
       options: {
@@ -865,9 +844,6 @@ export async function submitResume({
   codingLanguages,
   employmentSearchStatus,
   firstName,
-  hometown,
-  hometownLatitude,
-  hometownLongitude,
   lastName,
   linkedInUrl,
   memberId,
@@ -875,7 +851,6 @@ export async function submitResume({
   preferredCompany2,
   preferredCompany3,
   preferredRoles,
-  race,
   resume,
   resumeBookId,
   workAuthorizationStatus,
@@ -1062,47 +1037,10 @@ export async function submitResume({
     // field.
     'Graduation Year': graduationYear.toString(),
 
-    Hometown: run(() => {
-      // The hometown is a formatted string that includes a minimum of city
-      // and country, and potentially state, neighborhood, etc.
-      // Example (1): "Ethiopia"
-      // Example (2): "Cairo, Egypt"
-      // Example (3): "New York City, NY, USA"
-      // Example (4): "Bedford-Stuyvesant, Brooklyn, NY, USA"
-      // Example (5): "Harlem, Manhattan, New York, NY, USA"
-      const parts = hometown.split(', ');
-
-      // The country is always the last "part".
-      const country = parts[parts.length - 1];
-
-      return match(parts.length)
-        .with(1, 2, () => {
-          return country === 'Puerto Rico' ? 'PR' : 'International';
-        })
-        .with(3, 4, 5, () => {
-          if (country === 'USA') {
-            return parts[parts.length - 2]; // This is the state.
-          }
-
-          if (country === 'Canada') {
-            return 'Canada';
-          }
-
-          return 'International';
-        })
-        .otherwise(() => {
-          return country;
-        });
-    }),
-
     'Last Name': lastName,
     LinkedIn: linkedInUrl,
     'Location (University)': universityLocation,
     'Proficient Language(s)': codingLanguages,
-
-    Race: race.map((value) => {
-      return FORMATTED_RACE[value];
-    }),
 
     ...(!!resumeLink && {
       // See the following Airtable API documentation to understand the format
@@ -1167,14 +1105,9 @@ export async function submitResume({
       .updateTable('students')
       .set({
         firstName,
-        hometown,
-        hometownCoordinates: point({
-          x: hometownLongitude,
-          y: hometownLatitude,
-        }),
+
         lastName,
         linkedInUrl,
-        race,
         workAuthorizationStatus,
       })
       .where('id', '=', memberId)

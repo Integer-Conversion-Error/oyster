@@ -34,9 +34,9 @@ import { commitSession, getSession } from '@/shared/session.server';
 
 export const meta: MetaFunction = () => {
   return buildMeta({
-    description: `Apply to join the largest community of Black and Latinx Computer Science college students.`,
+    description: `Join TurkStack, a community for students in tech with ties to Türkiye.`,
     image: '/images/og_apply.jpg',
-    title: 'Apply to ColorStack',
+    title: 'Apply to TurkStack',
   });
 };
 
@@ -71,7 +71,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
-    email: linkedInInfo.email.endsWith('.edu') ? linkedInInfo.email : undefined,
+    email: ApplyInput.shape.email.safeParse(linkedInInfo.email).data,
     isLinkedInAuthenticated: true,
   };
 }
@@ -142,7 +142,6 @@ export async function action({ request }: ActionFunctionArgs) {
     {
       ...Object.fromEntries(form),
       otherDemographics: form.getAll('otherDemographics'),
-      race: form.getAll('race'),
     },
     ApplyInput
   );
@@ -178,16 +177,9 @@ export default function ApplicationPage() {
     <>
       <div className="mb-8 flex flex-col gap-4">
         <Text color="gray-500">
-          We exist to increase the number of Black and Latinx Computer Science
-          graduates who go on to launch rewarding technical careers.
-        </Text>
-
-        <Text color="gray-500">
-          Our goal is to remove barriers and create pathways for students
-          pursuing careers in technology. While our work centers on supporting
-          Black and Latinx students, we welcome any undergraduate CS student who
-          shares our vision of a more diverse and inclusive tech industry to
-          apply.
+          TurkStack connects students in Türkiye and around the world who share
+          an interest in technology. Meet peers, find mentors, and share
+          opportunities.
         </Text>
       </div>
 
@@ -258,7 +250,6 @@ function ApplicationForm() {
             name: keys.graduationYear,
           }}
         />
-        <Application.RaceField error={errors.race} name={keys.race} />
         <Application.GenderField error={errors.gender} name={keys.gender} />
         <Application.OtherDemographicsField
           error={errors.otherDemographics}
@@ -279,7 +270,7 @@ function ApplicationForm() {
       >
         <Checkbox
           id={keys.codeOfConduct}
-          label="I have read, understand and will comply with the ColorStack Code of Conduct."
+          label="I have read, understand and will comply with the TurkStack Code of Conduct."
           name={keys.codeOfConduct}
           required
           value="1"
@@ -301,7 +292,7 @@ function CodeOfConductDescription(props: TextProps) {
         href="https://docs.google.com/document/d/10hIOyIJQAdU4ZTvil5ECmRlM34Ds0dPGFNpg18WQ1js"
         target="_blank"
       >
-        ColorStack Code of Conduct
+        TurkStack Code of Conduct
       </Link>{' '}
       in full.
     </Text>

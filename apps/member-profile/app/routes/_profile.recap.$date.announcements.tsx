@@ -47,7 +47,7 @@ export default function RecapAnnouncements() {
       <Recap.Header>
         <Recap.Title>Announcements 📣 ({announcements.length})</Recap.Title>
         <Recap.Description>
-          Announcements from the ColorStack team this week in Slack.
+          Announcements from the TurkStack team this week in Slack.
         </Recap.Description>
       </Recap.Header>
 

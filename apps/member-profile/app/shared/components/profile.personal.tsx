@@ -1,16 +1,15 @@
 import { useFeatures } from '@oyster/core/feature-flags/ui';
-import { type Country } from '@oyster/core/location/types';
-import { CityCombobox, type CityComboboxProps } from '@oyster/core/location/ui';
 import { FORMATTED_GENDER, type Gender } from '@oyster/types';
 import {
   Checkbox,
   DatePicker,
   Field,
   type FieldProps,
+  Input,
   Select,
 } from '@oyster/ui';
 
-import { EthnicityMultiCombobox } from '@/shared/components/ethnicity-combobox';
+import { connections, languages, provinces } from '@/shared/community';
 
 export function BirthdateNotificationField({
   defaultValue,
@@ -58,38 +57,6 @@ export function BirthdateField({
   );
 }
 
-type EthnicityFieldProps = FieldProps<
-  Pick<Country, 'code' | 'demonym' | 'flagEmoji'>[]
-> & {
-  description?: string;
-};
-
-export function EthnicityField({
-  defaultValue = [],
-  description,
-  error,
-  name,
-}: EthnicityFieldProps) {
-  return (
-    <Field
-      description={description}
-      error={error}
-      labelFor={name}
-      label="Ethnicity"
-    >
-      <EthnicityMultiCombobox
-        defaultValues={defaultValue.map((ethnicity) => {
-          return {
-            label: `${ethnicity.flagEmoji} ${ethnicity.demonym}`,
-            value: ethnicity.code!,
-          };
-        })}
-        name={name}
-      />
-    </Field>
-  );
-}
-
 const GENDERS_IN_ORDER: Gender[] = [
   'cisgender_man',
   'cisgender_woman',
@@ -115,37 +82,89 @@ export function GenderField({ defaultValue, error, name }: FieldProps<string>) {
   );
 }
 
-type HometownFieldProps = FieldProps<string> &
-  CityComboboxProps & { description?: string };
+type CommunityDetails = {
+  memleket: string | null;
+  languagesSpoken: string[];
+  turkiyeConnections: string[];
+};
 
-export function HometownField({
-  defaultValue,
-  defaultLatitude,
-  defaultLongitude,
-  description,
-  error,
-  latitudeName,
-  longitudeName,
-  name,
-  required,
-}: HometownFieldProps) {
+export function CommunityFields({
+  member,
+  errors,
+}: {
+  member: CommunityDetails;
+  errors: Partial<Record<keyof CommunityDetails, string>>;
+}) {
   return (
-    <Field
-      description={description}
-      error={error}
-      labelFor={name}
-      label="Hometown"
-      required={required}
-    >
-      <CityCombobox
-        defaultLatitude={defaultLatitude}
-        defaultLongitude={defaultLongitude}
-        defaultValue={defaultValue}
-        name={name}
-        latitudeName={latitudeName}
-        longitudeName={longitudeName}
-        required={required}
-      />
-    </Field>
+    <>
+      <Field
+        label="Hometown (Memleket)"
+        labelFor="memleket"
+        error={errors.memleket}
+        description="Which province in Türkiye do you call home? Leave blank if none applies."
+      >
+        <Input
+          id="memleket"
+          name="memleket"
+          list="provinces"
+          defaultValue={member.memleket ?? ''}
+          placeholder="Search 81 provinces"
+          autoComplete="off"
+        />
+        <datalist id="provinces">
+          {provinces.map((p) => (
+            <option key={p} value={p} />
+          ))}
+        </datalist>
+      </Field>
+      <Field
+        label="Languages Spoken"
+        error={errors.languagesSpoken}
+        required
+        description="Choose at least one language. Members can find you by language and hometown when you join the directory."
+      >
+        <div className="grid grid-cols-2 gap-3">
+          {languages.map((language) => (
+            <Checkbox
+              key={language}
+              id={'language-' + language}
+              label={language}
+              name="languagesSpoken"
+              value={language}
+              defaultChecked={member.languagesSpoken.includes(language)}
+            />
+          ))}
+        </div>
+        <label className="text-sm" htmlFor="otherLanguages">
+          Other languages (separate with commas)
+        </label>
+        <Input
+          id="otherLanguages"
+          name="otherLanguages"
+          placeholder="e.g. Armenian, Italian"
+          defaultValue={member.languagesSpoken
+            .filter((l) => !languages.includes(l))
+            .join(', ')}
+        />
+      </Field>
+      <Field
+        label="Connection to Türkiye"
+        error={errors.turkiyeConnections}
+        description="Optional. Select all that apply. Your answers stay off your directory profile."
+      >
+        <div className="grid gap-3">
+          {Object.entries(connections).map(([value, label]) => (
+            <Checkbox
+              key={value}
+              id={'connection-' + value}
+              name="turkiyeConnections"
+              value={value}
+              label={label}
+              defaultChecked={member.turkiyeConnections.includes(value)}
+            />
+          ))}
+        </div>
+      </Field>
+    </>
   );
 }

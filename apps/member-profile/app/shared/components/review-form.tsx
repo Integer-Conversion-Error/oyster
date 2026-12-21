@@ -224,7 +224,7 @@ function RecommendField({ defaultValue, error, name }: FieldProps<boolean>) {
   return (
     <Field
       error={error}
-      label="Would you recommend this company to another ColorStack member?"
+      label="Would you recommend this company to another TurkStack member?"
       labelFor={name}
       required
     >

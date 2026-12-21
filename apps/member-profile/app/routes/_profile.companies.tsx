@@ -142,7 +142,7 @@ function SortCompaniesForm() {
         width="fit"
       >
         <option value={sortKeys.most_employees}>
-          Most ColorStack Employees
+          Most TurkStack Employees
         </option>
         <option value={sortKeys.highest_rated}>Highest Rated</option>
         <option value={sortKeys.most_reviews}>Most Reviews</option>

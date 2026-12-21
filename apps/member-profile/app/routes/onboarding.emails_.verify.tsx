@@ -24,6 +24,7 @@ import {
   OnboardingSectionTitle,
 } from '@/routes/onboarding';
 import { Route } from '@/shared/constants';
+import { ENV } from '@/shared/constants.server';
 import { addEmailCookie } from '@/shared/cookies.server';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
@@ -36,7 +37,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return redirect(Route['/onboarding/emails']);
   }
 
-  return { email };
+  return {
+    description:
+      ENV.ENVIRONMENT === 'development'
+        ? `Use 000000 to verify ${email} locally. No email was sent.`
+        : `Please input the 6-digit passcode sent to ${email}.`,
+  };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -78,7 +84,7 @@ async function getEmailFromCookie(request: Request) {
 }
 
 export default function OnboardingVerifyEmailForm() {
-  const { email } = useLoaderData<typeof loader>();
+  const { description } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const { error, errors } = getErrors(actionData);
 
@@ -87,7 +93,7 @@ export default function OnboardingVerifyEmailForm() {
       <OnboardingSectionTitle>Email Addresses</OnboardingSectionTitle>
 
       <Field
-        description={`Please input the 6-digit passcode sent to ${email}.`}
+        description={description}
         error={errors.code}
         label="One-Time Code"
         labelFor="code"

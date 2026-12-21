@@ -38,12 +38,16 @@ const StudentSocialLinks = z.object({
   githubUrl: z
     .string()
     .trim()
-    .startsWith('http', 'URL must start with "http://".')
-    .url()
-    .transform((value) => value.toLowerCase())
-    .refine((value) => value.includes('github.com'), {
-      message: 'URL must be a valid GitHub URL.',
+    .regex(/^(?:https?:\/\/)?(?:www\.)?github\.com(?:\/|$)/i, {
+      message: 'Enter a GitHub URL like github.com/username.',
     })
+    .transform((value) =>
+      value.replace(
+        /^(?:https?:\/\/)?(?:www\.)?github\.com/i,
+        'https://github.com'
+      )
+    )
+    .pipe(z.string().url())
     .nullable(),
 
   instagramHandle: z
@@ -182,7 +186,7 @@ export const Student = Entity.merge(StudentSocialLinks)
      */
     profilePicture: z.string().url().nullable(),
 
-    race: z.nativeEnum(Race).array().min(1),
+    race: z.nativeEnum(Race).array(),
 
     /**
      * ID of the school record that the student is associated with.

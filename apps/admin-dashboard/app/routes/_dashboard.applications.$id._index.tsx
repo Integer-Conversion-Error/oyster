@@ -25,7 +25,6 @@ import {
   type Gender,
   type Major,
   type OtherDemographic,
-  type Race,
 } from '@oyster/types';
 import { Button, Dropdown, Field, Select, Text } from '@oyster/ui';
 
@@ -61,7 +60,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       'applications.otherDemographics',
       'applications.otherMajor',
       'applications.otherSchool',
-      'applications.race',
       'applications.status',
     ],
     {
@@ -148,7 +146,6 @@ const ApplyFormData = ApplicationType.pick({
   otherDemographics: true,
   otherMajor: true,
   otherSchool: true,
-  race: true,
   schoolId: true,
 });
 
@@ -360,11 +357,6 @@ function ApplicationFieldGroup({
         }}
       />
 
-      <Application.RaceField
-        defaultValue={(application.race as Race[]) || undefined}
-        name={keys.race}
-      />
-
       <Application.GenderField
         defaultValue={(application.gender as Gender) || undefined}
         name={keys.gender}
@@ -425,11 +417,6 @@ function ApplicationFieldGroup({
           defaultValue: application.graduationYear,
           name: keys.graduationYear,
         }}
-      />
-
-      <Application.RaceField
-        defaultValue={(application.race as Race[]) || undefined}
-        name={keys.race}
       />
     </Application>
   );

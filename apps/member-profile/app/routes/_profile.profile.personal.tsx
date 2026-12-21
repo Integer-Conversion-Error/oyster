@@ -19,6 +19,7 @@ import {
   validateForm,
 } from '@oyster/ui';
 
+import { communityFields, communityForm } from '@/shared/community';
 import {
   ProfileHeader,
   ProfileSection,
@@ -27,11 +28,10 @@ import {
 import {
   BirthdateField,
   BirthdateNotificationField,
-  EthnicityField,
+  CommunityFields,
   GenderField,
-  HometownField,
 } from '@/shared/components/profile.personal';
-import { getMember, getMemberEthnicities } from '@/shared/queries';
+import { getMember } from '@/shared/queries';
 import {
   commitSession,
   ensureUserAuthenticated,
@@ -44,22 +44,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const id = user(session);
 
-  const [ethnicities, student] = await Promise.all([
-    getMemberEthnicities(id),
-    getMember(id)
-      .select([
-        sql<string>`to_char(birthdate, 'YYYY-MM-DD')`.as('birthdate'),
-        'birthdateNotification',
-        'gender',
-        'genderPronouns',
-        'hometown',
-        'hometownCoordinates',
-      ])
-      .executeTakeFirstOrThrow(),
-  ]);
+  const student = await getMember(id)
+    .select([
+      sql<string>`to_char(birthdate, 'YYYY-MM-DD')`.as('birthdate'),
+      'birthdateNotification',
+      'gender',
+      'genderPronouns',
+      'memleket',
+      'languagesSpoken',
+      'turkiyeConnections',
+    ])
+    .executeTakeFirstOrThrow();
 
   return {
-    ethnicities,
     student,
   };
 }
@@ -69,17 +66,8 @@ const UpdatePersonalInformation = Student.pick({
 }).extend({
   birthdate: nullableField(ISO8601Date.nullable()),
   birthdateNotification: z.preprocess((value) => value === '1', z.boolean()),
-  ethnicities: nullableField(
-    z
-      .string()
-      .trim()
-      .transform((value) => value.split(','))
-      .nullable()
-  ),
+  ...communityFields,
   genderPronouns: nullableField(Student.shape.genderPronouns),
-  hometown: Student.shape.hometown.unwrap(),
-  hometownLatitude: Student.shape.hometownLatitude.unwrap(),
-  hometownLongitude: Student.shape.hometownLongitude.unwrap(),
 });
 
 type UpdatePersonalInformation = z.infer<typeof UpdatePersonalInformation>;
@@ -87,7 +75,10 @@ type UpdatePersonalInformation = z.infer<typeof UpdatePersonalInformation>;
 export async function action({ request }: ActionFunctionArgs) {
   const session = await ensureUserAuthenticated(request);
 
-  const result = await validateForm(request, UpdatePersonalInformation);
+  const result = await validateForm(
+    await communityForm(request),
+    UpdatePersonalInformation
+  );
 
   if (!result.ok) {
     return data(result, { status: 400 });
@@ -95,7 +86,6 @@ export async function action({ request }: ActionFunctionArgs) {
 
   await updateMember(user(session), {
     ...result.data,
-    ethnicities: result.data.ethnicities || [],
   });
 
   toast(session, {
@@ -115,7 +105,7 @@ export async function action({ request }: ActionFunctionArgs) {
 const keys = UpdatePersonalInformation.keyof().enum;
 
 export default function UpdatePersonalInformationForm() {
-  const { ethnicities, student } = useLoaderData<typeof loader>();
+  const { student } = useLoaderData<typeof loader>();
   const { errors } = getErrors(useActionData<typeof action>());
 
   return (
@@ -154,23 +144,7 @@ export default function UpdatePersonalInformationForm() {
 
         <Divider />
 
-        <HometownField
-          defaultLatitude={student.hometownCoordinates?.y}
-          defaultLongitude={student.hometownCoordinates?.x}
-          defaultValue={student.hometown || undefined}
-          error={errors.hometown}
-          name={keys.hometown}
-          latitudeName={keys.hometownLatitude}
-          longitudeName={keys.hometownLongitude}
-        />
-
-        <Divider />
-
-        <EthnicityField
-          defaultValue={ethnicities}
-          error={errors.ethnicities}
-          name={keys.ethnicities}
-        />
+        <CommunityFields member={student} errors={errors} />
 
         <Button.Group>
           <Button.Submit>Save</Button.Submit>

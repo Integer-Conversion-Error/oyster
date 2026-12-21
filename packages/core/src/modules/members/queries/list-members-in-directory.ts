@@ -5,19 +5,19 @@ import { db } from '@oyster/db';
 import { type ListMembersInDirectoryWhere } from '@/modules/members/members.types';
 
 type GetMembersOptions = {
+  viewer?: { id: string; savedOnly: boolean };
   limit: number;
   page: number;
   where: ListMembersInDirectoryWhere; // TODO: These should all be optional...
 };
 
 export async function listMembersInDirectory(options: GetMembersOptions) {
-  const { limit, page, where } = options;
+  const { limit, page, where, viewer } = options;
   const {
     company,
-    ethnicity,
+    language,
     graduationYear,
-    hometownLatitude,
-    hometownLongitude,
+    hometown,
     joinedDirectoryAfter,
     joinedDirectoryBefore,
     locationLatitude,
@@ -28,6 +28,14 @@ export async function listMembersInDirectory(options: GetMembersOptions) {
 
   const query = db
     .selectFrom('students')
+    .leftJoin('savedProfiles', (join) =>
+      join
+        .onRef('savedProfiles.profileId', '=', 'students.id')
+        .on('savedProfiles.ownerId', '=', viewer?.id ?? null)
+    )
+    .$if(!!viewer?.savedOnly, (q) =>
+      q.where('savedProfiles.profileId', 'is not', null)
+    )
     .$if(!!search, (query) => {
       return query.where((eb) => {
         return eb.or([
@@ -52,16 +60,9 @@ export async function listMembersInDirectory(options: GetMembersOptions) {
         );
       });
     })
-    .$if(!!ethnicity, (query) => {
-      return query.where((eb) => {
-        return eb.exists(
-          eb
-            .selectFrom('memberEthnicities')
-            .whereRef('memberEthnicities.studentId', '=', 'students.id')
-            .where('memberEthnicities.countryCode', '=', ethnicity)
-        );
-      });
-    })
+    .$if(!!language, (query) =>
+      query.where(sql<boolean>`${language} = ANY(students.languages_spoken)`)
+    )
     .$if(!!graduationYear?.length, (query) => {
       return query.where(
         'students.graduationYear',
@@ -69,13 +70,7 @@ export async function listMembersInDirectory(options: GetMembersOptions) {
         graduationYear.map(String)
       );
     })
-    .$if(!!hometownLatitude && !!hometownLongitude, (query) => {
-      return query.where(
-        sql`students.hometown_coordinates <@> point(${hometownLongitude}, ${hometownLatitude})`,
-        '<=',
-        25
-      );
-    })
+    .$if(!!hometown, (query) => query.where('students.memleket', '=', hometown))
     .$if(!!locationLatitude && !!locationLongitude, (query) => {
       return query.where(
         sql`students.current_location_coordinates <@> point(${locationLongitude}, ${locationLatitude})`,
@@ -116,6 +111,7 @@ export async function listMembersInDirectory(options: GetMembersOptions) {
   const [members, { count }] = await Promise.all([
     query
       .select([
+        sql<boolean>`saved_profiles.profile_id is not null`.as('saved'),
         'students.firstName',
         'students.headline',
         'students.id',
@@ -123,7 +119,11 @@ export async function listMembersInDirectory(options: GetMembersOptions) {
         'students.preferredName',
         'students.profilePicture',
       ])
+      .$if(!!viewer?.savedOnly, (q) =>
+        q.orderBy('savedProfiles.savedAt', 'desc')
+      )
       .orderBy('students.joinedMemberDirectoryAt', 'desc')
+      .orderBy('students.id')
       .limit(limit)
       .offset((page - 1) * limit)
       .execute(),

@@ -237,7 +237,7 @@ export default function PeerHelp() {
 
       <Text className="-mt-3" color="gray-500" variant="sm">
         Request mock interviews, resume reviews, and career advice from your
-        ColorStack peers.
+        TurkStack peers.
       </Text>
 
       <div className="flex flex-wrap items-center gap-2">

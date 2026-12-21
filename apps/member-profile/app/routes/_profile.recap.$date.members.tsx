@@ -23,11 +23,9 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     page: 1,
     where: {
       company: null,
-      ethnicity: null,
+      language: null,
       graduationYear: [],
       hometown: null,
-      hometownLatitude: null,
-      hometownLongitude: null,
       joinedDirectoryAfter: startOfWeek,
       joinedDirectoryBefore: endOfWeek,
       location: null,

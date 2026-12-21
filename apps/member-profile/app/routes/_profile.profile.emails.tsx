@@ -131,9 +131,9 @@ function EmailAddressSection() {
       </ProfileHeader>
 
       <ProfileDescription>
-        If you engage with ColorStack using multiple email addresses (ie:
+        If you engage with TurkStack using multiple email addresses (ie:
         school, personal, work), please add them here. Your primary email is the
-        email where you will receive all ColorStack communications.
+        email where you will receive all TurkStack communications.
       </ProfileDescription>
 
       <ul className="flex flex-col gap-2">
@@ -176,7 +176,7 @@ function EmailAddressSection() {
         onChange={(e) => submit(e.currentTarget)}
       >
         <Field
-          description="If you go to school where there is a ColorStack chapter, this will allow that chapter's leaders to reach out to you about local events and opportunities."
+          description="If you go to school where there is a TurkStack chapter, this will allow that chapter's leaders to reach out to you about local events and opportunities."
           error={errors.allowEmailShare}
           label="Would you like to share your email with chapter leaders?"
         >

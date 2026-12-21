@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { Student } from '@oyster/types';
 
 import { Company } from '@/modules/employment/employment.types';
-import { Country } from '@/modules/location/location.types';
 import { ListSearchParams } from '@/shared/types';
 
 // Queries
@@ -12,11 +11,9 @@ export const ListMembersInDirectoryWhere = ListSearchParams.pick({
   search: true,
 }).extend({
   company: Company.shape.id.nullable().catch(null),
-  ethnicity: Country.shape.code.nullable().catch(null),
+  language: z.string().trim().min(1).max(60).nullable().catch(null),
   graduationYear: Student.shape.graduationYear.array().catch([]),
   hometown: z.string().trim().min(1).nullable().catch(null),
-  hometownLatitude: z.coerce.number().nullable().catch(null),
-  hometownLongitude: z.coerce.number().nullable().catch(null),
   joinedDirectoryAfter: z.date().nullish(),
   joinedDirectoryBefore: z.date().nullish(),
   location: z.string().trim().min(1).nullable().catch(null),

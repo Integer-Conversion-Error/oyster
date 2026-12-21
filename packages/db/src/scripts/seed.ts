@@ -1,9 +1,10 @@
+import { readFile } from 'node:fs/promises';
 import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 
 import { switches } from '../migrations/20261219000000_optional_features';
 import { db } from '../shared/db';
-import { IS_PRODUCTION } from '../shared/env';
+import { DATABASE_URL, ENVIRONMENT, IS_PRODUCTION } from '../shared/env';
 import { type DB } from '../shared/types';
 import { migrate } from '../use-cases/migrate';
 import { truncate } from '../use-cases/truncate';
@@ -80,6 +81,53 @@ function id() {
   counter++;
 
   return counter.toString();
+}
+
+async function applyLocalTemplate(trx: Transaction<DB>, studentId: string) {
+  const file = process.env.LOCAL_MEMBER_TEMPLATE;
+  if (!file || ENVIRONMENT === 'test') return;
+
+  const target = new URL(DATABASE_URL);
+  if (
+    !['localhost', '127.0.0.1'].includes(target.hostname) ||
+    target.port !== '5433' ||
+    target.pathname !== '/oyster'
+  )
+    return;
+
+  const template = z
+    .object({
+      email: z.string().email(),
+      secondaryEmails: z.array(z.string().email()).nullable(),
+      memleket: z.string().nullable(),
+      languagesSpoken: z.array(z.string()).min(1),
+      turkiyeConnections: z.array(z.string()),
+      birthdate: z.string().date().nullable(),
+      githubUrl: z.string().url().nullable(),
+      linkedInUrl: z.string().url(),
+      instagramHandle: z.string().nullable(),
+    })
+    .parse(JSON.parse(await readFile(file, 'utf8')));
+
+  const { email: owner, secondaryEmails, birthdate, ...profile } = template;
+  if (owner !== email) return;
+
+  await trx
+    .updateTable('students')
+    .set({
+      ...profile,
+      birthdate: birthdate ? sql<Date>`${birthdate}::date` : null,
+      onboardedAt: new Date(),
+    })
+    .where('id', '=', studentId)
+    .execute();
+
+  if (secondaryEmails?.length) {
+    await trx
+      .insertInto('studentEmails')
+      .values(secondaryEmails.map((address) => ({ email: address, studentId })))
+      .execute();
+  }
 }
 
 async function seed(trx: Transaction<DB>) {
@@ -233,6 +281,8 @@ async function seed(trx: Transaction<DB>) {
     .set({ studentId: memberId1 })
     .where('email', '=', memberEmail1)
     .execute();
+
+  await applyLocalTemplate(trx, memberId1);
 
   await trx
     .updateTable('studentEmails')

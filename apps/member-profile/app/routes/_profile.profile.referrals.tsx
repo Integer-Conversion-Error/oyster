@@ -153,7 +153,7 @@ export default function Referrals() {
             <EmptyState icon={<Send />} />
 
             <ProfileDescription>
-              You can refer your friends to join ColorStack! When they apply
+              You can refer your friends to join TurkStack! When they apply
               using your referral, they'll have a better chance of getting
               accepted.
             </ProfileDescription>

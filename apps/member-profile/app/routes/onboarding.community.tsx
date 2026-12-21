@@ -28,13 +28,13 @@ import {
   OnboardingSectionDescription,
   OnboardingSectionTitle,
 } from '@/routes/onboarding';
+import { communityFields, communityForm } from '@/shared/community';
 import {
   BirthdateField,
-  EthnicityField,
-  HometownField,
+  CommunityFields,
 } from '@/shared/components/profile.personal';
 import { Route } from '@/shared/constants';
-import { getMember, getMemberEthnicities } from '@/shared/queries';
+import { getMember } from '@/shared/queries';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -42,40 +42,29 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   const memberId = user(session);
 
-  const [ethnicities, member] = await Promise.all([
-    getMemberEthnicities(memberId),
-    getMember(memberId)
-      .select([
-        sql<string>`to_char(birthdate, 'YYYY-MM-DD')`.as('birthdate'),
-        'calendlyUrl',
-        'githubUrl',
-        'hometown',
-        'hometownCoordinates',
-        'instagramHandle',
-        'linkedInUrl',
-        'personalWebsiteUrl',
-        'twitterHandle',
-      ])
-      .executeTakeFirstOrThrow(),
-  ]);
+  const member = await getMember(memberId)
+    .select([
+      sql<string>`to_char(birthdate, 'YYYY-MM-DD')`.as('birthdate'),
+      'calendlyUrl',
+      'githubUrl',
+      'memleket',
+      'languagesSpoken',
+      'turkiyeConnections',
+      'instagramHandle',
+      'linkedInUrl',
+      'personalWebsiteUrl',
+      'twitterHandle',
+    ])
+    .executeTakeFirstOrThrow();
 
-  return { ethnicities, member };
+  return { member };
 }
 
 const CommunityData = z.object({
   birthdate: nullableField(ISO8601Date.nullable()),
   calendlyUrl: nullableField(Student.shape.calendlyUrl),
-  ethnicities: nullableField(
-    z
-      .string()
-      .trim()
-      .transform((value) => value.split(','))
-      .nullable()
-  ),
+  ...communityFields,
   githubUrl: nullableField(Student.shape.githubUrl),
-  hometown: nullableField(Student.shape.hometown),
-  hometownLatitude: Student.shape.hometownLatitude,
-  hometownLongitude: Student.shape.hometownLongitude,
   instagramHandle: nullableField(Student.shape.instagramHandle),
   linkedInUrl: Student.shape.linkedInUrl,
   personalWebsiteUrl: nullableField(Student.shape.personalWebsiteUrl),
@@ -85,7 +74,10 @@ const CommunityData = z.object({
 export async function action({ request }: ActionFunctionArgs) {
   const session = await ensureUserAuthenticated(request);
 
-  const result = await validateForm(request, CommunityData);
+  const result = await validateForm(
+    await communityForm(request),
+    CommunityData
+  );
 
   if (!result.ok) {
     return data(result, { status: 400 });
@@ -96,7 +88,7 @@ export async function action({ request }: ActionFunctionArgs) {
   try {
     await updateMember(memberId, {
       ...result.data,
-      ethnicities: result.data.ethnicities || [],
+
       onboardedAt: new Date(),
     });
 
@@ -112,18 +104,18 @@ export async function action({ request }: ActionFunctionArgs) {
 }
 
 export default function OnboardingCommunityForm() {
-  const { ethnicities, member } = useLoaderData<typeof loader>();
+  const { member } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const { error, errors } = getErrors(actionData);
 
   return (
     <Form className="form" method="post">
       <OnboardingSectionTitle>
-        Connect with ColorStack Members
+        Connect with TurkStack Members
       </OnboardingSectionTitle>
 
       <OnboardingSectionDescription>
-        ColorStack's strength is the community! Connect with other members to
+        TurkStack's strength is the community! Connect with other members to
         find opportunities, collaborate on projects, and build your network.
       </OnboardingSectionDescription>
 
@@ -201,22 +193,7 @@ export default function OnboardingCommunityForm() {
 
       <Divider my="2" />
 
-      <HometownField
-        defaultLatitude={member.hometownCoordinates?.y || undefined}
-        defaultLongitude={member.hometownCoordinates?.x || undefined}
-        defaultValue={member.hometown || undefined}
-        description="Rep your hometown!"
-        error={errors.hometown}
-        latitudeName="hometownLatitude"
-        longitudeName="hometownLongitude"
-        name="hometown"
-      />
-      <EthnicityField
-        defaultValue={ethnicities}
-        description="Rep your flag! See the ethnic breakdown of our members in the dropdown."
-        error={errors.ethnicities}
-        name="ethnicities"
-      />
+      <CommunityFields member={member} errors={errors} />
       <BirthdateField
         defaultValue={member.birthdate || undefined}
         error={errors.birthdate}

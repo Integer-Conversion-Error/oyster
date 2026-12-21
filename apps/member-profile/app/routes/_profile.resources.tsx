@@ -47,6 +47,10 @@ import { run, toEscapedString } from '@oyster/utils';
 import { Resource } from '@/shared/components/resource';
 import { Route } from '@/shared/constants';
 import { getTimezone } from '@/shared/cookies.server';
+import {
+  hiddenRecording,
+  isVisibleResource,
+} from '@/shared/resource-visibility';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
 const ResourcesSearchParams = ListSearchParams.pick({
@@ -123,57 +127,59 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const tz = getTimezone(request);
 
   const resources = await Promise.all(
-    records.map(
-      async ({
-        attachments,
-        postedAt,
-        tags,
-        upvotes,
-        upvoted,
-        views,
-        ...record
-      }) => {
-        return {
-          ...record,
+    records
+      .filter(isVisibleResource)
+      .map(
+        async ({
+          attachments,
+          postedAt,
+          tags,
+          upvotes,
+          upvoted,
+          views,
+          ...record
+        }) => {
+          return {
+            ...record,
 
-          // If there are any attachments, we need to generate a presigned URL
-          // to the object in the Cloudflare R2 bucket.
-          attachments: await Promise.all(
-            (attachments || []).map(async (attachment) => {
-              return {
-                mimeType: attachment.mimeType,
-                uri: await getPresignedURL({
-                  expiresIn: 60 * 60, // 1 hour
-                  key: attachment.objectKey,
-                }),
-              };
-            })
-          ),
+            // If there are any attachments, we need to generate a presigned URL
+            // to the object in the Cloudflare R2 bucket.
+            attachments: await Promise.all(
+              (attachments || []).map(async (attachment) => {
+                return {
+                  mimeType: attachment.mimeType,
+                  uri: await getPresignedURL({
+                    expiresIn: 60 * 60, // 1 hour
+                    key: attachment.objectKey,
+                  }),
+                };
+              })
+            ),
 
-          // If the logged-in member is the poster of the resource, they should
-          // be able to edit the resource.
-          editable: record.posterId === user(session) || isAdmin,
+            // If the logged-in member is the poster of the resource, they should
+            // be able to edit the resource.
+            editable: record.posterId === user(session) || isAdmin,
 
-          // This is a relative time of when the resource was posted,
-          // ie: "2d" (2 days ago).
-          postedAt: dayjs().to(postedAt),
+            // This is a relative time of when the resource was posted,
+            // ie: "2d" (2 days ago).
+            postedAt: dayjs().to(postedAt),
 
-          postedAtExpanded: dayjs(postedAt)
-            .tz(tz)
-            .format('MMM DD, YYYY • h:mm A'),
+            postedAtExpanded: dayjs(postedAt)
+              .tz(tz)
+              .format('MMM DD, YYYY • h:mm A'),
 
-          // This is the URL that can be shared with others to view the
-          // resource. Note: This is a URL to our application, not the _actual_
-          // resource URL (which has permissions via the presigned URL).
-          shareableUri: `${url.protocol}//${url.host}/resources?id=${record.id}`,
+            // This is the URL that can be shared with others to view the
+            // resource. Note: This is a URL to our application, not the _actual_
+            // resource URL (which has permissions via the presigned URL).
+            shareableUri: `${url.protocol}//${url.host}/resources?id=${record.id}`,
 
-          tags: tags!,
-          upvotes: Number(upvotes),
-          upvoted: Boolean(upvoted),
-          views: Number(views),
-        };
-      }
-    )
+            tags: tags!,
+            upvotes: Number(upvotes),
+            upvoted: Boolean(upvoted),
+            views: Number(views),
+          };
+        }
+      )
   );
 
   track({
@@ -190,7 +196,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     orderBy: searchParams.orderBy,
     page: searchParams.page,
     resources,
-    totalCount,
+    totalCount: totalCount - (records.length - resources.length),
   };
 }
 
@@ -213,6 +219,12 @@ async function listAllTags() {
       'resourceTags.name',
       ({ fn }) => fn.countAll<string>().as('count'),
     ])
+    .where((eb) =>
+      eb.or([
+        eb('resources.link', 'is', null),
+        eb('resources.link', '!=', hiddenRecording),
+      ])
+    )
     .groupBy('resourceTags.id')
     .orderBy('count', 'desc')
     .execute();

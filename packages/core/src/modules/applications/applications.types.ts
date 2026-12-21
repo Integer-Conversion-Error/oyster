@@ -52,7 +52,7 @@ export const ApplyInput = Application.pick({
   otherDemographics: true,
   otherMajor: true,
   otherSchool: true,
-  race: true,
+
   referralId: true,
   schoolId: true,
 }).extend({

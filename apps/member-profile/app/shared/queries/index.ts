@@ -1,6 +1,5 @@
 import dayjs from 'dayjs';
 
-import { Country } from '@oyster/core/location/types';
 import {
   type DegreeType,
   FORMATTED_DEGREEE_TYPE,
@@ -68,27 +67,6 @@ export async function getEducationExperiences(id: string) {
   });
 
   return educationExperiences;
-}
-
-// "member_ethnicities"
-
-export async function getMemberEthnicities(id: string) {
-  const rows = await db
-    .selectFrom('memberEthnicities')
-    .leftJoin('countries', 'countries.code', 'memberEthnicities.countryCode')
-    .select(['countries.code', 'countries.demonym', 'countries.flagEmoji'])
-    .where('memberEthnicities.studentId', '=', id)
-    .execute();
-
-  const ethnicities = rows.map((row) => {
-    return Country.pick({
-      code: true,
-      demonym: true,
-      flagEmoji: true,
-    }).parse(row);
-  });
-
-  return ethnicities;
 }
 
 // "students"

@@ -86,7 +86,7 @@ function NextStepsSection() {
 
   const link = (
     <Link className="link" target="_blank" to={slackLink}>
-      ColorStack Slack Bot
+      TurkStack Slack Bot
     </Link>
   );
 

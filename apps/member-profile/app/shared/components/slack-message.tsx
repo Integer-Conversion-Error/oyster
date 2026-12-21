@@ -23,7 +23,7 @@ export function SlackMessageCard({
   channelId,
   messageId,
   postedAt,
-  posterFirstName = 'ColorStack',
+  posterFirstName = 'TurkStack',
   posterLastName = 'Member',
   posterProfilePicture,
   text,

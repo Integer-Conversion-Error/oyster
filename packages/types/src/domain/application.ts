@@ -39,18 +39,17 @@ export const Application = Student.pick({
       .trim()
       .min(1)
       .email()
+      .toLowerCase()
       .refine((value) => {
         return (
+          value.endsWith('.edu.tr') ||
           value.endsWith('.edu') ||
           value.endsWith('.ca') ||
           value.endsWith('indianatech.net') ||
           value.endsWith('mymdc.net') ||
           value.endsWith('@colorstack.org')
         );
-      }, 'Must be a valid .edu email.')
-      .transform((value) => {
-        return value.toLowerCase();
-      }),
+      }, 'Use a supported school email such as .edu.tr, .edu or .ca.'),
     goals: z.string().trim().min(1),
     graduationMonth: z.coerce.number().min(1).max(12),
     otherDemographics: z

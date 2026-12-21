@@ -8,6 +8,7 @@ import { getPresignedURL } from '@oyster/core/s3';
 import { getDateRange, Recap } from '@/routes/_profile.recap.$date';
 import { Resource } from '@/shared/components/resource';
 import { getTimezone } from '@/shared/cookies.server';
+import { isVisibleResource } from '@/shared/resource-visibility';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
@@ -48,57 +49,59 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   // "Resources" page.
 
   const resources = await Promise.all(
-    _resources.map(
-      async ({
-        attachments,
-        postedAt,
-        tags,
-        upvotes,
-        upvoted,
-        views,
-        ...record
-      }) => {
-        return {
-          ...record,
+    _resources
+      .filter(isVisibleResource)
+      .map(
+        async ({
+          attachments,
+          postedAt,
+          tags,
+          upvotes,
+          upvoted,
+          views,
+          ...record
+        }) => {
+          return {
+            ...record,
 
-          // If there are any attachments, we need to generate a presigned URL
-          // to the object in the Cloudflare R2 bucket.
-          attachments: await Promise.all(
-            (attachments || []).map(async (attachment) => {
-              return {
-                mimeType: attachment.mimeType,
-                uri: await getPresignedURL({
-                  expiresIn: 60 * 60, // 1 hour
-                  key: attachment.objectKey,
-                }),
-              };
-            })
-          ),
+            // If there are any attachments, we need to generate a presigned URL
+            // to the object in the Cloudflare R2 bucket.
+            attachments: await Promise.all(
+              (attachments || []).map(async (attachment) => {
+                return {
+                  mimeType: attachment.mimeType,
+                  uri: await getPresignedURL({
+                    expiresIn: 60 * 60, // 1 hour
+                    key: attachment.objectKey,
+                  }),
+                };
+              })
+            ),
 
-          // If the logged-in member is the poster of the resource, they should
-          // be able to edit the resource.
-          editable: record.posterId === user(session),
+            // If the logged-in member is the poster of the resource, they should
+            // be able to edit the resource.
+            editable: record.posterId === user(session),
 
-          // This is a relative time of when the resource was posted,
-          // ie: "2d" (2 days ago).
-          postedAt: dayjs().to(postedAt),
+            // This is a relative time of when the resource was posted,
+            // ie: "2d" (2 days ago).
+            postedAt: dayjs().to(postedAt),
 
-          postedAtExpanded: dayjs(postedAt)
-            .tz(getTimezone(request))
-            .format('MMM DD, YYYY • h:mm A'),
+            postedAtExpanded: dayjs(postedAt)
+              .tz(getTimezone(request))
+              .format('MMM DD, YYYY • h:mm A'),
 
-          // This is the URL that can be shared with others to view the
-          // resource. Note: This is a URL to our application, not the _actual_
-          // resource URL (which has permissions via the presigned URL).
-          shareableUri: `${url.protocol}//${url.host}/resources?id=${record.id}`,
+            // This is the URL that can be shared with others to view the
+            // resource. Note: This is a URL to our application, not the _actual_
+            // resource URL (which has permissions via the presigned URL).
+            shareableUri: `${url.protocol}//${url.host}/resources?id=${record.id}`,
 
-          tags: tags!,
-          upvotes: Number(upvotes),
-          upvoted: Boolean(upvoted),
-          views: Number(views),
-        };
-      }
-    )
+            tags: tags!,
+            upvotes: Number(upvotes),
+            upvoted: Boolean(upvoted),
+            views: Number(views),
+          };
+        }
+      )
   );
 
   return {

@@ -16,18 +16,16 @@ import {
 } from '@oyster/core/member-profile/server';
 import { WorkExperienceItem } from '@oyster/core/member-profile/ui';
 import { type MixpanelEvent } from '@oyster/core/mixpanel';
+import { db } from '@oyster/db';
 import { Button, cx, ProfilePicture, Text, type TextProps } from '@oyster/ui';
 
 import { Card } from '@/shared/components/card';
 import { EducationExperienceItem } from '@/shared/components/education-experience';
 import { ExperienceList } from '@/shared/components/profile';
+import { SaveProfile } from '@/shared/components/save-profile';
 import { ENV } from '@/shared/constants.server';
 import { useMixpanelTracker } from '@/shared/hooks/use-mixpanel-tracker';
-import {
-  getEducationExperiences,
-  getMember,
-  getMemberEthnicities,
-} from '@/shared/queries';
+import { getEducationExperiences, getMember } from '@/shared/queries';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 import { formatHeadline, formatName } from '@/shared/utils/format.utils';
 
@@ -38,16 +36,22 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   const memberId = params.id as string;
 
   const [
+    bookmark,
     activeStreak,
     educationExperiences,
     eventsAttendedCount,
     icebreakerResponses,
     _member,
-    _ethnicities,
     messagesSentCount,
     points,
     workExperiences,
   ] = await Promise.all([
+    db
+      .selectFrom('savedProfiles')
+      .select('profileId')
+      .where('ownerId', '=', user(session))
+      .where('profileId', '=', memberId)
+      .executeTakeFirst(),
     flags.slack_activity ? getActiveStreak(memberId) : 0,
     getEducationExperiences(memberId),
     countEventAttendees({ studentId: memberId }),
@@ -57,6 +61,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     ]),
     getMember(memberId, { school: true })
       .select([
+        'students.joinedMemberDirectoryAt',
         'students.acceptedAt',
         'students.calendlyUrl',
         'students.currentLocation',
@@ -65,7 +70,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         'students.githubUrl',
         'students.graduationYear',
         'students.headline',
-        'students.hometown',
+        'students.memleket',
+        'students.languagesSpoken',
         'students.id',
         'students.instagramHandle',
         'students.lastName',
@@ -78,7 +84,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         'students.twitterHandle',
       ])
       .executeTakeFirstOrThrow(),
-    getMemberEthnicities(memberId),
     flags.slack ? countMessagesSent(memberId) : 0,
     flags.points_page ? getTotalPoints(memberId) : 0,
     listWorkExperiences(memberId),
@@ -86,6 +91,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
 
   const member = {
     ..._member,
+    canSave: memberId !== user(session) && !!_member.joinedMemberDirectoryAt,
+    saved: !!bookmark,
     ...(flags.slack &&
       !!_member.slackId && {
         slackUrl: `slack://user?team=${ENV.SLACK_TEAM_ID}&id=${_member.slackId}`,
@@ -99,10 +106,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     }),
   };
 
-  const ethnicities = _ethnicities
-    .map((country) => `${country.flagEmoji} ${country.demonym}`)
-    .join(', ');
-
   job('student.profile.viewed', {
     profileViewedId: memberId,
     viewerId: user(session),
@@ -111,7 +114,6 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   return {
     activeStreak,
     educationExperiences,
-    ethnicities,
     eventsAttendedCount,
     icebreakerResponses,
     member,
@@ -185,13 +187,20 @@ function MemberHeader() {
   const { trackFromClient } = useMixpanelTracker();
 
   return (
-    <header className="flex items-center justify-between gap-[inherit]">
+    <header className="flex flex-wrap items-center justify-between gap-[inherit]">
       <ProfilePicture
         initials={member.firstName[0] + member.lastName[0]}
         src={member.profilePicture || undefined}
         size="96"
       />
 
+      {member.canSave && (
+        <SaveProfile
+          id={member.id}
+          name={member.firstName + ' ' + member.lastName}
+          saved={member.saved}
+        />
+      )}
       {!!member.slackUrl && (
         <Button.Slot
           className="border-gray-300 text-black hover:bg-gray-100 active:bg-gray-200"
@@ -352,7 +361,7 @@ function MemberSocialItem({ href, logo, social }: MemberSocialItemProps) {
 }
 
 function MemberOverview() {
-  const { ethnicities, member } = useLoaderData<typeof loader>();
+  const { member } = useLoaderData<typeof loader>();
 
   return (
     <section>
@@ -367,13 +376,21 @@ function MemberOverview() {
           label={member.graduated ? 'Studied at' : 'Studies at'}
           value={member.school!}
         />
-        <OverviewItem icon={<MapPin />} label="From" value={member.hometown} />
+        <OverviewItem
+          icon={<MapPin />}
+          label="Memleket"
+          value={member.memleket}
+        />
         <OverviewItem
           icon={<Home />}
           label="Lives in"
           value={member.currentLocation}
         />
-        <OverviewItem icon={<Globe />} label="Ethnically" value={ethnicities} />
+        <OverviewItem
+          icon={<Globe />}
+          label="Languages"
+          value={member.languagesSpoken.join(', ')}
+        />
       </ul>
     </section>
   );

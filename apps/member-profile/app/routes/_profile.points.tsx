@@ -352,7 +352,7 @@ function PointsLeaderboard({ className }: CardProps) {
       </Card.Header>
 
       <Card.Description>
-        The top point earners in the ColorStack Family. Our community leaders
+        The top point earners in the TurkStack Family. Our community leaders
         and role models!
       </Card.Description>
 
@@ -639,7 +639,7 @@ function ActivityHistoryItemDescription({
       );
     })
     .with('refer_friend', () => {
-      return <p>You referred a friend to ColorStack.</p>;
+      return <p>You referred a friend to TurkStack.</p>;
     })
     .with('reply_to_thread', () => {
       const href = `https://colorstack-family.slack.com/archives/${activity.threadRepliedToChannelId}/p${activity.threadRepliedToId}`;

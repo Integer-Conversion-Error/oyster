@@ -22,7 +22,7 @@ import {
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await ensureUserAuthenticated(request, {
     message:
-      'Welcome to ColorStack! Please log in using your school email to finish filling out your profile.',
+      'Welcome to TurkStack! Please log in using your school email to finish filling out your profile.',
   });
 
   const member = await db

@@ -8,27 +8,12 @@ type UpdateMemberData = Omit<
   'currentLocationCoordinates' | 'hometownCoordinates'
 > &
   Partial<
-    Pick<
-      Student,
-      | 'currentLocationLatitude'
-      | 'currentLocationLongitude'
-      | 'hometownLatitude'
-      | 'hometownLongitude'
-    >
-  > & {
-    ethnicities?: string[];
-  };
+    Pick<Student, 'currentLocationLatitude' | 'currentLocationLongitude'>
+  >;
 
 export async function updateMember(memberId: string, data: UpdateMemberData) {
   await db.transaction().execute(async (trx) => {
-    const {
-      currentLocationLatitude,
-      currentLocationLongitude,
-      ethnicities,
-      hometownLatitude,
-      hometownLongitude,
-      ...rest
-    } = data;
+    const { currentLocationLatitude, currentLocationLongitude, ...rest } = data;
 
     await trx
       .updateTable('students')
@@ -41,36 +26,8 @@ export async function updateMember(memberId: string, data: UpdateMemberData) {
               y: currentLocationLatitude,
             }),
           }),
-        ...(hometownLatitude &&
-          hometownLongitude && {
-            hometownCoordinates: point({
-              x: hometownLongitude,
-              y: hometownLatitude,
-            }),
-          }),
       })
       .where('id', '=', memberId)
       .execute();
-
-    if (ethnicities) {
-      await trx
-        .deleteFrom('memberEthnicities')
-        .where('studentId', '=', memberId)
-        .execute();
-
-      if (ethnicities.length) {
-        await trx
-          .insertInto('memberEthnicities')
-          .values(
-            ethnicities.map((ethnicity) => {
-              return {
-                countryCode: ethnicity,
-                studentId: memberId,
-              };
-            })
-          )
-          .execute();
-      }
-    }
   });
 }

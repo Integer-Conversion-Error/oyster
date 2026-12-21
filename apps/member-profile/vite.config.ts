@@ -5,6 +5,7 @@ import { sentryReactRouter } from '@sentry/react-router';
 
 export default defineConfig((config) => {
   return {
+    cacheDir: process.env.TURKSTACK_MEMBER_CACHE,
     plugins: [
       reactRouter(),
       tsconfigPaths(),

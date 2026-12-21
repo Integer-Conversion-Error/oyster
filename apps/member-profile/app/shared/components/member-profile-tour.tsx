@@ -96,20 +96,20 @@ function FirstTimeModal() {
         />
         {flags.compensation && (
           <FirstTimeListItem
-            description="A job offer database based on real internship/full-time offers from ColorStack members."
+            description="A job offer database based on real internship/full-time offers from TurkStack members."
             icon={<DollarSign />}
             label="Offers"
             to={Route['/offers']}
           />
         )}
         <FirstTimeListItem
-          description="Discover where ColorStack members are working and read first-hand reviews of their experiences."
+          description="Discover where TurkStack members are working and read first-hand reviews of their experiences."
           icon={<Briefcase />}
           label="Companies"
           to={Route['/companies']}
         />
         <FirstTimeListItem
-          description="A collection of resources that ColorStack members have found helpful."
+          description="A collection of resources that TurkStack members have found helpful."
           icon={<BookOpen />}
           label="Resources"
           to={Route['/resources']}
@@ -123,7 +123,7 @@ function FirstTimeModal() {
           />
         )}
         <FirstTimeListItem
-          description="A list of upcoming (and past) virtual ColorStack events."
+          description="A list of upcoming (and past) virtual TurkStack events."
           icon={<Calendar />}
           label="Events"
           to={Route['/events']}

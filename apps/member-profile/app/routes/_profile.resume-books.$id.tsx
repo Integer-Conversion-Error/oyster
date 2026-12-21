@@ -33,7 +33,7 @@ import {
   SubmitResumeInput,
 } from '@oyster/core/resume-books/types';
 import { db } from '@oyster/db';
-import { FORMATTED_RACE, Race, WorkAuthorizationStatus } from '@oyster/types';
+import { WorkAuthorizationStatus } from '@oyster/types';
 import {
   Button,
   Checkbox,
@@ -58,7 +58,6 @@ import {
 } from '@oyster/ui/tooltip';
 import { run } from '@oyster/utils';
 
-import { HometownField } from '@/shared/components/profile.personal';
 import { Route } from '@/shared/constants';
 import { getTimezone } from '@/shared/cookies.server';
 import { getMember } from '@/shared/queries';
@@ -81,11 +80,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         .select([
           'email',
           'firstName',
-          'hometown',
-          'hometownCoordinates',
           'lastName',
           'linkedInUrl',
-          'race',
           'workAuthorizationStatus',
         ])
         .executeTakeFirst(),
@@ -220,7 +216,6 @@ export async function action({ params, request }: ActionFunctionArgs) {
       ...Object.fromEntries(form),
       codingLanguages: form.getAll('codingLanguages'),
       preferredRoles: form.getAll('preferredRoles'),
-      race: form.getAll('race'),
     },
     SubmitResumeInput
   );
@@ -439,37 +434,6 @@ function ResumeBookForm() {
       </Field>
 
       <Field
-        description="How do you identify?"
-        error={errors.race}
-        label="Race & Ethnicity"
-        labelFor="race"
-        required
-      >
-        <Checkbox.Group>
-          {[
-            Race.BLACK,
-            Race.HISPANIC,
-            Race.NATIVE_AMERICAN,
-            Race.MIDDLE_EASTERN,
-            Race.WHITE,
-            Race.ASIAN,
-            Race.OTHER,
-          ].map((value) => {
-            return (
-              <Checkbox
-                key={value}
-                defaultChecked={member.race.includes(value)}
-                id={'race' + value}
-                label={FORMATTED_RACE[value]}
-                name="race"
-                value={value}
-              />
-            );
-          })}
-        </Checkbox.Group>
-      </Field>
-
-      <Field
         error={errors.linkedInUrl}
         label="LinkedIn Profile/URL"
         labelFor="linkedInUrl"
@@ -504,18 +468,6 @@ function ResumeBookForm() {
           <option value={WorkAuthorizationStatus.UNSURE}>I'm not sure</option>
         </Select>
       </Field>
-
-      <HometownField
-        defaultLatitude={member.hometownCoordinates?.y}
-        defaultLongitude={member.hometownCoordinates?.x}
-        defaultValue={member.hometown || undefined}
-        description="Where did you grow up/attend high school?"
-        error={errors.hometown}
-        latitudeName="hometownLatitude"
-        longitudeName="hometownLongitude"
-        name="hometown"
-        required
-      />
 
       <Divider />
       <EducationFieldset />
@@ -690,7 +642,7 @@ function PreferredSponsorsField() {
         errors.preferredCompany2 ||
         errors.preferredCompany3
       }
-      label="Of all the ColorStack sponsors, which are you most interested in working for?"
+      label="Of all the TurkStack sponsors, which are you most interested in working for?"
       labelFor="preferredCompany1"
       required
     >

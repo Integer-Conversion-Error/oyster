@@ -75,7 +75,7 @@ function CurrentEmployees() {
         </ul>
       ) : (
         <Text color="gray-500" variant="sm">
-          No current employees found from ColorStack.
+          No current employees found from TurkStack.
         </Text>
       )}
     </Card>
@@ -97,7 +97,7 @@ function PastEmployees() {
         </ul>
       ) : (
         <Text color="gray-500" variant="sm">
-          No past employees found from ColorStack.
+          No past employees found from TurkStack.
         </Text>
       )}
     </Card>

@@ -18,14 +18,15 @@ import {
 import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { listMembersInDirectory } from '@oyster/core/member-profile/server';
 import { track } from '@oyster/core/mixpanel';
-import { listResources } from '@oyster/core/resources/server';
 import { listSlackMessages } from '@oyster/core/slack/server';
+import { db } from '@oyster/db';
 import { Divider, Text } from '@oyster/ui';
 import { run } from '@oyster/utils';
 
 import { NavigationItem } from '@/shared/components/navigation';
 import { type Route } from '@/shared/constants';
 import { ENV } from '@/shared/constants.server';
+import { hiddenRecording } from '@/shared/resource-visibility';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
 export async function loader({ params, request }: LoaderFunctionArgs) {
@@ -51,7 +52,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     announcements,
     { totalCount: totalMembers },
     reviews,
-    { totalCount: totalResources },
+    { totalResources },
   ] = await Promise.all([
     !(await isFeatureFlagEnabled('slack'))
       ? []
@@ -70,11 +71,9 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       page: 1,
       where: {
         company: null,
-        ethnicity: null,
+        language: null,
         graduationYear: [],
         hometown: null,
-        hometownLatitude: null,
-        hometownLongitude: null,
         joinedDirectoryAfter: startOfWeek,
         joinedDirectoryBefore: endOfWeek,
         location: null,
@@ -93,18 +92,15 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       },
     }),
 
-    listResources({
-      memberId: '',
-      pagination: { limit: 1, page: 1 },
-      orderBy: 'newest',
-      select: [],
-      where: {
-        postedAfter: startOfWeek,
-        postedBefore: endOfWeek,
-        search: '',
-        tags: [],
-      },
-    }),
+    db
+      .selectFrom('resources')
+      .select((eb) => eb.fn.countAll().as('totalResources'))
+      .where('postedAt', '>=', startOfWeek)
+      .where('postedAt', '<=', endOfWeek)
+      .where((eb) =>
+        eb.or([eb('link', 'is', null), eb('link', '!=', hiddenRecording)])
+      )
+      .executeTakeFirstOrThrow(),
   ]);
 
   const dateRange = run(() => {
@@ -127,7 +123,7 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
     dateRange,
     totalAnnouncements: announcements.length,
     totalMembers,
-    totalResources,
+    totalResources: Number(totalResources),
     totalReviews: reviews.length,
   };
 }
@@ -154,7 +150,7 @@ export default function WeekInReviewLayout() {
   return (
     <section className="mx-auto flex w-full max-w-[36rem] flex-col gap-4 @container">
       <header>
-        <Text variant="2xl">Last Week in ColorStack</Text>
+        <Text variant="2xl">Last Week in TurkStack</Text>
         <Text color="gray-500">{dateRange}</Text>
       </header>
 

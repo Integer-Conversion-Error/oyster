@@ -24,14 +24,14 @@ export default function ThankYou() {
 
   return email ? (
     <Text>
-      Thank you for applying to ColorStack! You should receive a confirmation
+      Thank you for applying to TurkStack! You should receive a confirmation
       email at <span className="font-bold">{email}</span> shortly. We typically
       review applications within a few days, but it may take 1-2 weeks to hear
       back.
     </Text>
   ) : (
     <Text>
-      Thank you for applying to ColorStack! We typically review applications
+      Thank you for applying to TurkStack! We typically review applications
       within a few days, but it may take 1-2 weeks to hear back.
     </Text>
   );

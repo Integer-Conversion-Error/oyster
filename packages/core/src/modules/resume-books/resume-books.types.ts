@@ -88,19 +88,12 @@ const BaseSubmitResumeInput = Student.pick({
   firstName: true,
   lastName: true,
   linkedInUrl: true,
-  hometown: true,
-  hometownLatitude: true,
-  hometownLongitude: true,
-  race: true,
   workAuthorizationStatus: true,
 })
   .required({ workAuthorizationStatus: true })
   .extend({
     codingLanguages: z.array(z.string().trim().min(1)).min(1),
     employmentSearchStatus: z.string().trim().min(1),
-    hometown: Student.shape.hometown.unwrap(),
-    hometownLatitude: Student.shape.hometownLatitude.unwrap(),
-    hometownLongitude: Student.shape.hometownLongitude.unwrap(),
     memberId: z.string().trim().min(1),
     preferredCompany1: z.string().trim().min(1),
     preferredCompany2: z.string().trim().min(1),

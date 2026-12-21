@@ -1,11 +1,21 @@
 import dayjs from 'dayjs';
 import { type ExpressionBuilder, sql } from 'kysely';
-import { BookOpen, Briefcase, Calendar, Globe, MapPin } from 'react-feather';
 import {
+  Bookmark,
+  BookOpen,
+  Briefcase,
+  Calendar,
+  Globe,
+  MapPin,
+} from 'react-feather';
+import {
+  type ActionFunctionArgs,
+  data,
   generatePath,
   Link,
   type LoaderFunctionArgs,
   Outlet,
+  redirect,
   useLoaderData,
   useSearchParams,
 } from 'react-router';
@@ -39,9 +49,11 @@ import {
 } from '@oyster/ui/filter';
 import { run, toEscapedString } from '@oyster/utils';
 
+import { searchKey } from '@/shared/community';
+import { SaveProfile } from '@/shared/components/save-profile';
 import { Route } from '@/shared/constants';
 import { useMixpanelTracker } from '@/shared/hooks/use-mixpanel-tracker';
-import { ensureUserAuthenticated } from '@/shared/session.server';
+import { ensureUserAuthenticated, user } from '@/shared/session.server';
 import { formatName } from '@/shared/utils/format.utils';
 
 const DirectorySearchParams = ListSearchParams.pick({
@@ -62,25 +74,25 @@ const Coordinates = z
   .catch(undefined);
 
 export async function loader({ request }: LoaderFunctionArgs) {
-  await ensureUserAuthenticated(request);
+  const viewerId = user(await ensureUserAuthenticated(request));
 
   const url = new URL(request.url);
 
+  const savedOnly = url.searchParams.get('saved') === '1';
   const values = Object.fromEntries(url.searchParams);
 
   const searchParams = DirectorySearchParams.extend({
-    hometown: Coordinates,
     location: Coordinates,
   }).parse({
     ...values,
     graduationYear: url.searchParams.getAll('graduationYear'),
   });
 
-  const { hometown, location, limit, page, ...where } = searchParams;
+  const { location, limit, page, ...where } = searchParams;
 
   const [
     allCompanies,
-    allEthnicities,
+    allLanguages,
     allGraduationYears,
     allHometowns,
     allLocations,
@@ -88,12 +100,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     { members, totalCount },
   ] = await Promise.all([
     listAllCompanies(),
-    listAllEthnicities(),
+    listAllLanguages(),
     listAllGraduationYears(),
     listAllHometowns(),
     listAllLocations(),
     listAllSchools(),
     listMembersInDirectory({
+      viewer: { id: viewerId, savedOnly },
       limit,
       page,
       where: {
@@ -110,9 +123,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
               joinedDirectoryBefore: date.endOf('day').toDate(),
             };
           })),
-        hometown: null,
-        hometownLatitude: hometown?.[1] || null,
-        hometownLongitude: hometown?.[0] || null,
         location: null,
         locationLatitude: location?.[1] || null,
         locationLongitude: location?.[0] || null,
@@ -120,9 +130,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }),
   ]);
 
+  if (savedOnly && !members.length && page > 1) {
+    url.searchParams.delete('page');
+
+    return redirect(url.pathname + url.search);
+  }
+
   return {
+    viewerId,
+    savedOnly,
     allCompanies,
-    allEthnicities,
+    allLanguages,
     allGraduationYears,
     allHometowns,
     allLocations,
@@ -164,38 +182,14 @@ async function listAllCompanies() {
   return companies;
 }
 
-type Ethnicity = {
-  code: string;
-  count: number;
-  demonym: string;
-  flagEmoji: string;
-};
-
-async function listAllEthnicities() {
-  const rows = await db
-    .selectFrom('memberEthnicities')
-    .leftJoin('countries', 'countries.code', 'memberEthnicities.countryCode')
-    .leftJoin('students', 'students.id', 'memberEthnicities.studentId')
-    .select([
-      'countries.code',
-      'countries.demonym',
-      'countries.flagEmoji',
-      (eb) => {
-        return eb.fn
-          .count('memberEthnicities.studentId')
-          .distinct()
-          .as('count');
-      },
-    ])
-    .where('students.joinedMemberDirectoryAt', 'is not', null)
-    .groupBy('countries.code')
-    .orderBy('count', 'desc')
-    .orderBy('countries.demonym', 'asc')
+async function listAllLanguages() {
+  return db
+    .selectFrom('students')
+    .select(sql<string>`unnest(languages_spoken)`.as('name'))
+    .where('joinedMemberDirectoryAt', 'is not', null)
+    .distinct()
+    .orderBy('name')
     .execute();
-
-  const ethnicities = rows as Ethnicity[];
-
-  return ethnicities;
 }
 
 async function listAllGraduationYears() {
@@ -212,53 +206,21 @@ async function listAllGraduationYears() {
 
 function coordinates(
   eb: ExpressionBuilder<DB, 'students'>,
-  column: 'currentLocationCoordinates' | 'hometownCoordinates'
+  column: 'currentLocationCoordinates'
 ) {
   return sql<string>`concat(${eb.ref(column)}[0], ',', ${eb.ref(column)}[1])`;
 }
 
 async function listAllHometowns() {
-  const rows = await db
+  return db
     .selectFrom('students')
-    .select([
-      'hometown',
-      (eb) => coordinates(eb, 'hometownCoordinates').as('coordinates'),
-      (eb) => eb.fn.countAll().as('count'),
-    ])
-    .groupBy(['hometown', (eb) => coordinates(eb, 'hometownCoordinates')])
-    .where('hometown', 'is not', null)
-    .where('hometownCoordinates', 'is not', null)
-    .where('students.joinedMemberDirectoryAt', 'is not', null)
-    .orderBy('count', 'desc')
-    .orderBy('hometown', 'asc')
+    .select(['memleket as name', (eb) => eb.fn.countAll().as('count')])
+    .where('joinedMemberDirectoryAt', 'is not', null)
+    .where('memleket', 'is not', null)
+    .groupBy('memleket')
+    .orderBy('memleket')
+    .$narrowType<{ name: string }>()
     .execute();
-
-  // This is janky, but we're doing this because there are some locations
-  // that have the same coordinates. We should figure out a way to do this
-  // unique check in the database while still maintaining our sort order.
-
-  const map: Record<
-    string,
-    { coordinates: string; count: number; name: string }
-  > = {};
-
-  rows.forEach((row) => {
-    if (row.coordinates in map) {
-      map[row.coordinates].count += Number(row.count);
-
-      return;
-    }
-
-    map[row.coordinates] = {
-      coordinates: row.coordinates,
-      count: Number(row.count),
-      name: row.hometown!,
-    };
-  });
-
-  const hometowns = Object.values(map).sort((a, b) => b.count - a.count);
-
-  return hometowns;
 }
 
 async function listAllLocations() {
@@ -345,14 +307,78 @@ async function listAllSchools() {
   return schools;
 }
 
+export async function action({ request }: ActionFunctionArgs) {
+  const ownerId = user(await ensureUserAuthenticated(request));
+  const input = z
+    .object({
+      profileId: z.string().min(1),
+      intent: z.enum(['save', 'remove']),
+    })
+    .safeParse(Object.fromEntries(await request.formData()));
+
+  if (!input.success || input.data.profileId === ownerId)
+    return data({ error: 'Invalid profile.' }, { status: 400 });
+  const { profileId, intent } = input.data;
+
+  if (intent === 'remove') {
+    await db
+      .deleteFrom('savedProfiles')
+      .where('ownerId', '=', ownerId)
+      .where('profileId', '=', profileId)
+      .execute();
+  } else {
+    const eligible = await db
+      .selectFrom('students')
+      .select('id')
+      .where('id', 'in', [ownerId, profileId])
+      .where('joinedMemberDirectoryAt', 'is not', null)
+      .execute();
+
+    if (eligible.length !== 2)
+      return data({ error: 'Profile unavailable.' }, { status: 404 });
+    await db
+      .insertInto('savedProfiles')
+      .values({ ownerId, profileId })
+      .onConflict((oc) => oc.columns(['ownerId', 'profileId']).doNothing())
+      .execute();
+  }
+
+  return { saved: intent === 'save' };
+}
+
 export function ErrorBoundary() {
   return <></>;
 }
 
 export default function DirectoryPage() {
+  const { savedOnly } = useLoaderData<typeof loader>();
+  const [params, setParams] = useSearchParams();
+
   return (
     <>
-      <Text variant="2xl">Directory 🗂️</Text>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Text variant="2xl">Directory 🗂️</Text>
+        <button
+          type="button"
+          aria-pressed={savedOnly}
+          className="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-100 aria-pressed:border-primary aria-pressed:text-primary"
+          onClick={() => {
+            const next = new URLSearchParams(params);
+
+            next.delete('page');
+            if (savedOnly) next.delete('saved');
+            else next.set('saved', '1');
+            setParams(next);
+          }}
+        >
+          <Bookmark
+            size={16}
+            aria-hidden="true"
+            fill={savedOnly ? 'currentColor' : 'none'}
+          />{' '}
+          Saved profiles
+        </button>
+      </div>
 
       <div className="flex flex-wrap items-center gap-4">
         <Dashboard.SearchForm placeholder="Search by name or email..." />
@@ -361,7 +387,7 @@ export default function DirectoryPage() {
           <SchoolFilter />
           <CompanyFilter />
           <LocationFilter />
-          <EthnicityFilter />
+          <LanguageFilter />
           <GraduationYearFilter />
           <HometownFilter />
           <ResetFiltersButton />
@@ -389,12 +415,16 @@ function DirectoryPagination() {
 }
 
 function MembersGrid() {
-  const { members } = useLoaderData<typeof loader>();
+  const { members, savedOnly } = useLoaderData<typeof loader>();
 
   if (!members.length) {
     return (
       <div className="mt-4">
-        <Text color="gray-500">There were no members found.</Text>
+        <Text color="gray-500">
+          {savedOnly
+            ? 'No saved profiles to show. Bookmark a member or clear your filters.'
+            : 'There were no members found.'}
+        </Text>
       </div>
     );
   }
@@ -411,12 +441,13 @@ function MembersGrid() {
 type MemberInView = SerializeFrom<typeof loader>['members'][number];
 
 function MemberItem({ member }: { member: MemberInView }) {
+  const { viewerId } = useLoaderData<typeof loader>();
   const { trackFromClient } = useMixpanelTracker();
 
   return (
-    <li>
+    <li className="flex items-center gap-1">
       <Link
-        className="grid grid-cols-[3rem,1fr] items-center gap-4 rounded-2xl p-2 hover:bg-gray-100 sm:grid-cols-[4rem,1fr]"
+        className="grid min-w-0 flex-1 grid-cols-[3rem,1fr] items-center gap-4 rounded-2xl p-2 hover:bg-gray-100 sm:grid-cols-[4rem,1fr]"
         onClick={() => {
           trackFromClient({
             event: 'Directory - Profile Clicked',
@@ -445,6 +476,14 @@ function MemberItem({ member }: { member: MemberInView }) {
           </Text>
         </div>
       </Link>
+      {member.id !== viewerId && (
+        <SaveProfile
+          compact
+          id={member.id}
+          name={member.firstName + ' ' + member.lastName}
+          saved={member.saved}
+        />
+      )}
     </li>
   );
 }
@@ -514,62 +553,62 @@ function CompanyList() {
   );
 }
 
-function EthnicityFilter() {
+function LanguageFilter() {
   const [searchParams] = useSearchParams();
-  const { allEthnicities } = useLoaderData<typeof loader>();
+  const { allLanguages } = useLoaderData<typeof loader>();
 
-  const ethnicity = searchParams.get('ethnicity');
+  const language = searchParams.get('language');
 
-  const options: FilterValue[] = allEthnicities.map((value) => {
+  const options: FilterValue[] = allLanguages.map((value) => {
     return {
       color: 'lime-100',
-      label: value.flagEmoji + ' ' + value.demonym,
-      value: value.code,
+      label: value.name,
+      value: value.name,
     };
   });
 
   const selectedValues = options.filter((value) => {
-    return ethnicity === value.value;
+    return language === value.value;
   });
 
   return (
-    <FilterRoot name="ethnicity" selectedValues={selectedValues}>
-      <FilterTrigger icon={<Globe />}>Ethnicity</FilterTrigger>
+    <FilterRoot name="language" selectedValues={selectedValues}>
+      <FilterTrigger icon={<Globe />}>Language</FilterTrigger>
 
       <FilterPopover>
         <FilterSearch />
-        <EthnicityList />
+        <LanguageList />
       </FilterPopover>
     </FilterRoot>
   );
 }
 
-function EthnicityList() {
-  const { allEthnicities } = useLoaderData<typeof loader>();
+function LanguageList() {
+  const { allLanguages } = useLoaderData<typeof loader>();
   const { search } = useFilterContext();
 
-  let filteredEthnicities = allEthnicities;
+  let filteredLanguages = allLanguages;
 
   if (search) {
     const regex = new RegExp(toEscapedString(search), 'i');
 
-    filteredEthnicities = allEthnicities.filter((ethnicity) => {
-      return regex.test(ethnicity.demonym);
+    filteredLanguages = allLanguages.filter((language) => {
+      return regex.test(language.name);
     });
   }
 
-  if (!filteredEthnicities.length) {
-    return <FilterEmptyMessage>No ethnicities found.</FilterEmptyMessage>;
+  if (!filteredLanguages.length) {
+    return <FilterEmptyMessage>No languages found.</FilterEmptyMessage>;
   }
 
   return (
     <FilterList>
-      {filteredEthnicities.map((ethnicity) => {
+      {filteredLanguages.map((language) => {
         return (
           <FilterItem
-            key={ethnicity.code}
-            label={`${ethnicity.flagEmoji} ${ethnicity.demonym} (${ethnicity.count})`}
-            value={ethnicity.code}
+            key={language.name}
+            label={language.name}
+            value={language.name}
           />
         );
       })}
@@ -626,7 +665,7 @@ function HometownFilter() {
     return {
       color: 'orange-100',
       label: value.name,
-      value: value.coordinates,
+      value: value.name,
     };
   });
 
@@ -636,7 +675,7 @@ function HometownFilter() {
 
   return (
     <FilterRoot name="hometown" selectedValues={selectedValues}>
-      <FilterTrigger icon={<MapPin />}>Hometown</FilterTrigger>
+      <FilterTrigger icon={<MapPin />}>Memleket</FilterTrigger>
 
       <FilterPopover align="right">
         <FilterSearch />
@@ -653,10 +692,8 @@ function HometownList() {
   let filteredHometowns = allHometowns;
 
   if (search) {
-    const regex = new RegExp(toEscapedString(search), 'i');
-
     filteredHometowns = allHometowns.filter((hometown) => {
-      return regex.test(hometown.name);
+      return searchKey(hometown.name).includes(searchKey(search));
     });
   }
 
@@ -670,18 +707,13 @@ function HometownList() {
         {filteredHometowns.map((hometown) => {
           return (
             <FilterItem
-              key={hometown.coordinates}
+              key={hometown.name}
               label={`${hometown.name} (${hometown.count})`}
-              value={hometown.coordinates}
+              value={hometown.name}
             />
           );
         })}
       </FilterList>
-
-      <FilterEmptyMessage>
-        Results will include members within a 25 mile radius of the selected
-        location.
-      </FilterEmptyMessage>
     </>
   );
 }
