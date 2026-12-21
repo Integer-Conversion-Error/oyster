@@ -18,6 +18,7 @@ const ROUTES = [
   '/events/:id/add-recording',
   '/events/:id/check-in',
   '/events/:id/delete',
+  '/events/:id/edit',
   '/events/:id/import',
   '/feature-flags',
   '/feature-flags/create',

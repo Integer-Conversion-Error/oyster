@@ -28,6 +28,7 @@ import {
   handleLinkedInOauth,
   handleSlackOauth,
 } from './handlers/oauth';
+import { handlePublicEvents } from './handlers/public-events';
 import { handleSlackEvent, handleSlackShortcut } from './handlers/slack';
 import { BunResponse } from './shared/bun-response';
 import { ENV } from './shared/env';
@@ -41,6 +42,7 @@ async function bootstrap() {
     port: ENV.PORT,
     routes: {
       '/health': new BunResponse('OK'),
+      '/public/events': { GET: handlePublicEvents },
       '/oauth/google': handleGoogleOauth,
       '/oauth/google/drive': handleGoogleDriveOauth,
       '/oauth/linkedin': handleLinkedInOauth,
