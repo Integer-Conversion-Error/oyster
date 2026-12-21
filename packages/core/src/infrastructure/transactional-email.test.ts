@@ -23,9 +23,14 @@ afterEach(() => {
   mockFetch.mockClear();
 });
 
-const mockFetch = spyOn(globalThis, 'fetch').mockRejectedValue(
-  new Error('Unexpected network call')
-);
+// Only mock calls, not Bun's fetch.preconnect extension. Rejected promises
+// must be created at call time on the Bun version in the production image.
+const http: {
+  fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
+} = globalThis;
+const mockFetch = spyOn(http, 'fetch').mockImplementation(async () => {
+  throw new Error('Unexpected network call');
+});
 
 afterAll(() => {
   mockFetch.mockRestore();
@@ -66,7 +71,9 @@ test('errors, timeouts and malformed results fail without exposing codes or tryi
     .mockResolvedValueOnce(
       Response.json({ message: message.html }, { status: 429 })
     )
-    .mockRejectedValueOnce(new Error(message.html))
+    .mockImplementationOnce(async () => {
+      throw new Error(message.html);
+    })
     .mockResolvedValueOnce(new Response('bad JSON'))
     .mockResolvedValueOnce(Response.json({}));
 
