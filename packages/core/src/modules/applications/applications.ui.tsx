@@ -16,12 +16,9 @@ import {
   Field,
   type FieldProps,
   Input,
-  Link,
   Radio,
   Select,
-  Text,
   Textarea,
-  type TextProps,
 } from '@oyster/ui';
 import { run, toTitleCase } from '@oyster/utils';
 
@@ -140,7 +137,7 @@ Application.EmailField = function EmailField({
 
   return (
     <Field
-      description="Must be a valid .edu email. If your email is invalid, your application will automatically be rejected. Please make sure to check for typos!"
+      description="Use a personal, work or school email you can access."
       error={error}
       label="Email"
       labelFor={name}
@@ -320,40 +317,17 @@ Application.LinkedInField = function LinkedInField({
   const { readOnly } = useContext(ApplicationContext);
 
   return (
-    <Field
-      description={<LinkedInDescription />}
-      error={error}
-      label="LinkedIn Profile/URL"
-      labelFor={name}
-      required
-    >
+    <Field error={error} label="LinkedIn profile (optional)" labelFor={name}>
       <Input
         defaultValue={defaultValue}
         id={name}
         name={name}
-        placeholder="ex: https://www.linkedin.com/in/jehron"
+        placeholder="https://www.linkedin.com/in/your-profile"
         readOnly={readOnly}
-        required
       />
     </Field>
   );
 };
-
-function LinkedInDescription(props: TextProps) {
-  return (
-    <Text {...props}>
-      Please ensure that your LinkedIn is up to date as it is a determining
-      factor for acceptance. Bonus points if your LinkedIn account is{' '}
-      <Link
-        href="https://www.linkedin.com/help/linkedin/answer/a1637071"
-        target="_blank"
-      >
-        verified
-      </Link>
-      .
-    </Text>
-  );
-}
 
 Application.MajorField = function MajorField({
   defaultValue,

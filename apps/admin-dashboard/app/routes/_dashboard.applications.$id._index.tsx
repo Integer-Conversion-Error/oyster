@@ -175,18 +175,20 @@ export default function ApplicationPage() {
               {application.firstName} {application.lastName}
             </Text>
 
-            <a
-              href={application.linkedInUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <img
-                alt="LinkedIn Icon"
-                height={20}
-                src="/images/linkedin.png"
-                width={20}
-              />
-            </a>
+            {application.linkedInUrl && (
+              <a
+                href={application.linkedInUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <img
+                  alt="LinkedIn Icon"
+                  height={20}
+                  src="/images/linkedin.png"
+                  width={20}
+                />
+              </a>
+            )}
           </div>
 
           <Text color="gray-500" variant="sm">
@@ -317,10 +319,12 @@ function ApplicationFieldGroup({
         name={keys.email}
       />
 
-      <Application.LinkedInField
-        defaultValue={application.linkedInUrl}
-        name={keys.linkedInUrl}
-      />
+      {application.linkedInUrl && (
+        <Application.LinkedInField
+          defaultValue={application.linkedInUrl}
+          name={keys.linkedInUrl}
+        />
+      )}
 
       <Application.SchoolField
         defaultValue={application.school || 'Other'}

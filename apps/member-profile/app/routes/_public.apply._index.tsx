@@ -8,26 +8,32 @@ import {
   useActionData,
   useLoaderData,
 } from 'react-router';
-import { z } from 'zod';
 
 import { apply } from '@oyster/core/applications';
+import {
+  clearApplicantEmail,
+  consumeApplicantEmail,
+  pendingApplicantEmail,
+  requestApplicantCode,
+  verifiedApplicantEmail,
+  verifyApplicantCode,
+} from '@oyster/core/applications/email';
 import { Application, ApplyInput } from '@oyster/core/applications/ui';
-import { getLinkedInAuthUri } from '@oyster/core/member-profile/server';
+import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
 import { buildMeta } from '@oyster/core/react-router';
-import { getReferral } from '@oyster/core/referrals';
+import { Email } from '@oyster/types';
 import {
   Button,
   Checkbox,
   ErrorMessage,
   Field,
   getErrors,
+  Input,
   Link,
-  Login,
   Text,
   type TextProps,
   validateForm,
 } from '@oyster/ui';
-import { getCookie } from '@oyster/utils';
 
 import { Route } from '@/shared/constants';
 import { commitSession, getSession } from '@/shared/session.server';
@@ -40,103 +46,118 @@ export const meta: MetaFunction = () => {
   });
 };
 
+const challengeKey = 'applicantChallenge';
+const grantKey = 'applicantGrant';
+
 export async function loader({ request }: LoaderFunctionArgs) {
-  const { searchParams } = new URL(request.url);
-
-  // The referral ID is passed as a query parameter, and it must be present
-  // when the user submits the form in order to be processed correctly.
-  const referralId = searchParams.get('r');
-
-  const referral = referralId
-    ? await getReferral({
-        select: ['email'],
-        where: { id: referralId },
-      })
-    : undefined;
-
-  const linkedInInfo = getAuthenticatedLinkedInInfo(request);
-
-  if (!linkedInInfo) {
-    const linkedInAuthUri = getLinkedInAuthUri({
-      // We want to redirect back to the same page that we're currently on
-      // so that we can proceed with the application process.
-      clientRedirectUrl: request.url,
-    });
-
-    return {
-      email: referral?.email,
-      isLinkedInAuthenticated: false,
-      linkedInAuthUri,
-    };
+  if (!(await isFeatureFlagEnabled('family_application'))) {
+    return { email: null, pending: null };
   }
 
-  return {
-    email: linkedInInfo.email.endsWith('.edu') ? linkedInInfo.email : undefined,
-    isLinkedInAuthenticated: true,
-  };
-}
+  const session = await getSession(request);
+  const grant = session.get(grantKey);
+  const challenge = session.get(challengeKey);
+  const email = grant ? await verifiedApplicantEmail(grant) : null;
+  const pending = challenge ? await pendingApplicantEmail(challenge) : null;
 
-const AuthenticatedLinkedInToken = z.object({
-  email: z.string().email(),
-  firstName: z.string().trim().min(1),
-  lastName: z.string().trim().min(1),
-});
-
-function getAuthenticatedLinkedInInfo(request: Request) {
-  const cookie = request.headers.get('Cookie');
-
-  if (!cookie) {
-    return null;
-  }
-
-  const oauthInfo = getCookie(cookie, 'oauth_info');
-
-  if (!oauthInfo) {
-    return null;
-  }
-
-  let json: JSON;
-
-  try {
-    json = JSON.parse(decodeURIComponent(oauthInfo));
-  } catch {
-    return null;
-  }
-
-  const result = AuthenticatedLinkedInToken.safeParse(json);
-
-  if (!result.success) {
-    return null;
-  }
-
-  return result.data;
+  return { email, pending };
 }
 
 export async function action({ request }: ActionFunctionArgs) {
-  const linkedInInfo = getAuthenticatedLinkedInInfo(request);
-
-  if (!linkedInInfo) {
+  if (!(await isFeatureFlagEnabled('family_application'))) {
     return data(
-      { error: 'Please refresh the page and log in with LinkedIn again.' },
+      { error: 'Applications are temporarily closed.' },
+      { status: 403 }
+    );
+  }
+
+  const form = await request.formData();
+  const session = await getSession(request);
+  const challenge = session.get(challengeKey);
+  const grant = session.get(grantKey);
+  const intent = form.get('intent');
+  const referralId = new URL(request.url).searchParams.get('r');
+  const next = async () =>
+    redirect(
+      Route['/apply'] +
+        (referralId ? '?r=' + encodeURIComponent(referralId) : ''),
+      { headers: { 'Set-Cookie': await commitSession(session) } }
+    );
+
+  if (intent === 'reset') {
+    await clearApplicantEmail(challenge, grant);
+    session.unset(challengeKey);
+    session.unset(grantKey);
+
+    return next();
+  }
+
+  if (intent === 'send') {
+    const address = Email.safeParse(form.get('email'));
+
+    if (!address.success || address.data.length > 254) {
+      return data({ error: 'Enter a valid email address.' }, { status: 400 });
+    }
+
+    try {
+      const id = await requestApplicantCode(address.data);
+
+      if (!id) {
+        return data(
+          { error: 'Wait a minute before requesting another code.' },
+          { status: 429 }
+        );
+      }
+
+      await clearApplicantEmail(challenge, grant);
+      session.unset(grantKey);
+      session.set(challengeKey, id);
+
+      return next();
+    } catch {
+      return data(
+        { error: 'We could not send a code. Please try again.' },
+        { status: 503 }
+      );
+    }
+  }
+
+  if (intent === 'verify') {
+    const code = String(form.get('code') ?? '').trim();
+    const verified =
+      challenge && /^\d{6}$/.test(code)
+        ? await verifyApplicantCode(challenge, code)
+        : null;
+
+    if (!verified) {
+      return data(
+        {
+          error:
+            'That code is incorrect or expired. Try again or request a new code.',
+        },
+        { status: 400 }
+      );
+    }
+
+    session.unset(challengeKey);
+    session.set(grantKey, verified);
+
+    return next();
+  }
+
+  const email = grant ? await verifiedApplicantEmail(grant) : null;
+
+  if (!email || email !== form.get('email')) {
+    return data(
+      { error: 'Verify your email again before applying.' },
       { status: 401 }
     );
   }
 
-  const session = await getSession(request);
-  const form = await request.formData();
-
-  const { searchParams } = new URL(request.url);
-
-  // The referral ID is passed as a query parameter, and it must be present
-  // when the user submits the form in order to be processed correctly.
-  const referralId = searchParams.get('r');
-
-  if (referralId) {
-    form.set('referralId', referralId);
-  }
-
-  form.set('firstName', linkedInInfo.firstName);
-  form.set('lastName', linkedInInfo.lastName);
+  form.set('email', email);
+  form.delete('referralId');
+  if (referralId) form.set('referralId', referralId);
+  if (!String(form.get('linkedInUrl') ?? '').trim()) form.delete('linkedInUrl');
 
   const result = await validateForm(
     {
@@ -154,6 +175,15 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
+  if ((await consumeApplicantEmail(grant)) !== email) {
+    return data(
+      { error: 'This verification has expired or was already used.' },
+      { status: 401 }
+    );
+  }
+
+  session.unset(grantKey);
+
   try {
     await apply(result.data);
 
@@ -164,15 +194,81 @@ export async function action({ request }: ActionFunctionArgs) {
         'Set-Cookie': await commitSession(session),
       },
     });
-  } catch (e) {
-    return data({ error: (e as Error).message }, { status: 500 });
+  } catch {
+    return data(
+      {
+        error:
+          'Unable to submit your application. Please verify your email and try again.',
+      },
+      { status: 500 }
+    );
   }
 }
 
 const keys = ApplyInput.keyof().enum;
 
 export default function ApplicationPage() {
-  const { isLinkedInAuthenticated } = useLoaderData<typeof loader>();
+  const { email, pending } = useLoaderData<typeof loader>();
+  const { error } = getErrors(useActionData<typeof action>());
+
+  if (!email) {
+    return (
+      <div className="mt-6 flex flex-col gap-4">
+        {pending ? (
+          <>
+            <Form className="form" method="post">
+              <input type="hidden" name="intent" value="verify" />
+              <Text>
+                Enter the six-digit code sent to <strong>{pending}</strong>. It
+                expires in 10 minutes.
+              </Text>
+              <Field label="Verification code" labelFor="code" required>
+                <Input
+                  id="code"
+                  name="code"
+                  autoComplete="one-time-code"
+                  required
+                />
+              </Field>
+              <ErrorMessage>{error}</ErrorMessage>
+              <Button.Submit fill>Verify email</Button.Submit>
+            </Form>
+            <Form method="post">
+              <input type="hidden" name="email" value={pending} />
+              <Button.Submit
+                name="intent"
+                value="send"
+                variant="secondary"
+                fill
+              >
+                Resend code
+              </Button.Submit>
+            </Form>
+            <ChangeEmail />
+          </>
+        ) : (
+          <Form className="form" method="post">
+            <input type="hidden" name="intent" value="send" />
+            <Text>
+              We’ll send you a six-digit code to confirm your email before you
+              apply.
+            </Text>
+            <Field label="Email address" labelFor="email" required>
+              <Input
+                id="email"
+                name="email"
+                autoComplete="email"
+                type="email"
+                required
+              />
+            </Field>
+            <ErrorMessage>{error}</ErrorMessage>
+            <Button.Submit fill>Send verification code</Button.Submit>
+          </Form>
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -191,30 +287,22 @@ export default function ApplicationPage() {
         </Text>
       </div>
 
-      {isLinkedInAuthenticated ? (
-        <ApplicationForm />
-      ) : (
-        <LinkedInAuthentication />
-      )}
+      <Text>
+        Verified email <strong>{email}</strong>
+      </Text>
+      <ChangeEmail />
+      <ApplicationForm />
     </>
   );
 }
 
-function LinkedInAuthentication() {
-  const { linkedInAuthUri } = useLoaderData<typeof loader>();
-
-  if (!linkedInAuthUri) {
-    return null;
-  }
-
+function ChangeEmail() {
   return (
-    <div className="flex w-full flex-col items-center justify-center gap-4 rounded-xl border border-gray-100 p-8">
-      <Text color="gray-500">
-        To proceed, please log into your LinkedIn account.
-      </Text>
-
-      <Login.LinkedInButton href={linkedInAuthUri} />
-    </div>
+    <Form method="post" className="my-2">
+      <Button.Submit variant="secondary" name="intent" value="reset">
+        Use another email
+      </Button.Submit>
+    </Form>
   );
 }
 
@@ -225,11 +313,33 @@ function ApplicationForm() {
   return (
     <Form className="form" data-gap="2rem" method="post">
       <Application readOnly={false}>
-        <Application.EmailField
-          defaultValue={email}
-          error={errors.email}
-          name={keys.email}
-        />
+        <input type="hidden" name={keys.email} value={email ?? ''} />
+        <Field
+          label="First name"
+          labelFor={keys.firstName}
+          error={errors.firstName}
+          required
+        >
+          <Input
+            id={keys.firstName}
+            name={keys.firstName}
+            autoComplete="given-name"
+            required
+          />
+        </Field>
+        <Field
+          label="Last name"
+          labelFor={keys.lastName}
+          error={errors.lastName}
+          required
+        >
+          <Input
+            id={keys.lastName}
+            name={keys.lastName}
+            autoComplete="family-name"
+            required
+          />
+        </Field>
         <Application.LinkedInField
           error={errors.linkedInUrl}
           name={keys.linkedInUrl}

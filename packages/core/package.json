@@ -14,6 +14,7 @@
     "./admins/types": "./src/modules/admins/admins.types.ts",
     "./admins/ui": "./src/modules/admins/admins.ui.tsx",
     "./applications": "./src/modules/applications/applications.ts",
+    "./applications/email": "./src/modules/applications/applicant-email.ts",
     "./applications/types": "./src/modules/applications/applications.types.ts",
     "./applications/ui": "./src/modules/applications/applications.ui.tsx",
     "./bull": "./src/infrastructure/bull.ts",
