@@ -55,7 +55,7 @@ export function StudentAttendedOnboardingEmail({
 
             <ul>
               {studentsInSession.map((student) => {
-                const year = student.graduationYear.toString().slice(2);
+                const year = student.graduationYear?.toString().slice(2);
 
                 return (
                   <li key={student.id}>
@@ -63,7 +63,8 @@ export function StudentAttendedOnboardingEmail({
                       <Email.Link href={student.linkedInUrl!}>
                         {student.fullName}
                       </Email.Link>{' '}
-                      - {student.school} '{year}
+                      {student.school && ` – ${student.school}`}
+                      {year && ` '${year}`}
                     </Email.Text>
                   </li>
                 );

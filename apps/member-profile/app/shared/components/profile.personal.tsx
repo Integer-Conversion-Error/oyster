@@ -1,7 +1,11 @@
 import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { type Country } from '@oyster/core/location/types';
 import { CityCombobox, type CityComboboxProps } from '@oyster/core/location/ui';
-import { FORMATTED_GENDER, type Gender } from '@oyster/types';
+import {
+  APPLICATION_GENDERS,
+  FORMATTED_GENDER,
+  type Gender,
+} from '@oyster/types';
 import {
   Checkbox,
   DatePicker,
@@ -90,20 +94,17 @@ export function EthnicityField({
   );
 }
 
-const GENDERS_IN_ORDER: Gender[] = [
-  'cisgender_man',
-  'cisgender_woman',
-  'transgender_man',
-  'transgender_woman',
-  'non_binary',
-  'prefer_not_to_say',
-];
-
 export function GenderField({ defaultValue, error, name }: FieldProps<string>) {
   return (
     <Field error={error} label="Gender" labelFor={name} required>
       <Select defaultValue={defaultValue} id={name} name={name} required>
-        {GENDERS_IN_ORDER.map((value) => {
+        {defaultValue &&
+          !APPLICATION_GENDERS.some((value) => value === defaultValue) && (
+            <option value={defaultValue}>
+              {FORMATTED_GENDER[defaultValue as Gender]}
+            </option>
+          )}
+        {APPLICATION_GENDERS.map((value) => {
           return (
             <option key={value} value={value}>
               {FORMATTED_GENDER[value]}

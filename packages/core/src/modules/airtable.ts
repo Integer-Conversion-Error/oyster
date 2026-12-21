@@ -2,12 +2,7 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 
 import { db } from '@oyster/db';
-import {
-  FORMATTED_DEMOGRAPHICS,
-  FORMATTED_GENDER,
-  FORMATTED_RACE,
-  Student,
-} from '@oyster/types';
+import { FORMATTED_GENDER, Student } from '@oyster/types';
 import { id } from '@oyster/utils';
 
 import { registerWorker } from '@/infrastructure/bull';
@@ -94,12 +89,10 @@ const AirtableMemberRecord = Student.pick({
   id: true,
   lastName: true,
   linkedInUrl: true,
-  graduationYear: true,
-  otherDemographics: true,
-  race: true,
 }).extend({
   graduationMonth: z.number().nullable(),
-  school: z.string().optional(),
+  graduationYear: z.string().nullable(),
+  school: z.string().nullish(),
 });
 
 type AirtableMemberRecord = z.infer<typeof AirtableMemberRecord>;
@@ -126,8 +119,6 @@ async function createAirtableMemberRecord({
       'graduationYear',
       'lastName',
       'linkedInUrl',
-      'otherDemographics',
-      'race',
       'students.id',
       (eb) => {
         return eb.fn
@@ -146,17 +137,15 @@ async function createAirtableMemberRecord({
     data: {
       'ColorStack ID': studentId,
       Email: record.email,
-      'Expected Graduation Year': record.graduationYear.toString(),
+      ...(record.graduationYear && {
+        'Expected Graduation Year': record.graduationYear,
+      }),
       'First Name': record.firstName,
       'Last Name': record.lastName,
       'LinkedIn Profile/URL': record.linkedInUrl,
-      'Race & Ethnicity': record.race.map((race) => FORMATTED_RACE[race]),
       Gender: FORMATTED_GENDER[record.gender],
       'Member Type': 'Full Member',
-      'Quality of Life': record.otherDemographics.map((demographic) => {
-        return FORMATTED_DEMOGRAPHICS[demographic];
-      }),
-      School: record.school,
+      ...(record.school && { School: record.school }),
       ...(record.graduationMonth && {
         'Expected Graduation Month': record.graduationMonth.toString(),
       }),

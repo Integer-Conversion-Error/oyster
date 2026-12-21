@@ -1,27 +1,18 @@
 import React, { type PropsWithChildren, useContext, useState } from 'react';
 
 import {
-  type Demographic,
-  FORMATTED_DEMOGRAPHICS,
+  APPLICATION_GENDERS,
   FORMATTED_GENDER,
-  FORMATTED_OTHER_DEMOGRAPHICS,
-  FORMATTED_RACE,
   type Gender,
   Major,
-  type OtherDemographic,
-  type Race,
 } from '@oyster/types';
 import {
-  Checkbox,
   Field,
   type FieldProps,
   Input,
-  Link,
   Radio,
   Select,
-  Text,
   Textarea,
-  type TextProps,
 } from '@oyster/ui';
 import { run, toTitleCase } from '@oyster/utils';
 
@@ -37,7 +28,11 @@ import {
 export {
   ApplicationStatus,
   ApplyInput,
+  ApplicationFields,
 } from '@/modules/applications/applications.types';
+
+export { CareerField, CommunityFields } from './community-fields';
+export { backgrounds, connections, careerStages } from './turkic-background';
 
 const ApplicationContext = React.createContext({
   isOtherMajor: false,
@@ -78,9 +73,9 @@ Application.ContributionField = function ContributionField({
 
   return (
     <Field
-      description="As a member, you'll have access to our opportunities and resources, but we're committed to welcoming students who will actively contribute to and strengthen our community."
+      description="For example, you might share what you’re learning, organize a meetup or mentor someone."
       error={error}
-      label="Why are you interested in joining the ColorStack family? How do you plan to contribute to the community?"
+      label="What would you like to share with the TurkStack community?"
       labelFor={name}
       required
     >
@@ -100,6 +95,7 @@ const EDUCATION_LEVELS_IN_ORDER: EducationLevel[] = [
   'masters',
   'phd',
   'bootcamp',
+  'other',
 ];
 
 Application.EducationLevelField = function EducationLevelField({
@@ -140,7 +136,7 @@ Application.EmailField = function EmailField({
 
   return (
     <Field
-      description="Must be a valid .edu email. If your email is invalid, your application will automatically be rejected. Please make sure to check for typos!"
+      description="Use an email address you’ll keep access to. A personal email is fine."
       error={error}
       label="Email"
       labelFor={name}
@@ -158,15 +154,6 @@ Application.EmailField = function EmailField({
   );
 };
 
-const GENDERS_IN_ORDER: Gender[] = [
-  'cisgender_man',
-  'cisgender_woman',
-  'transgender_man',
-  'transgender_woman',
-  'non_binary',
-  'prefer_not_to_say',
-];
-
 Application.GenderField = function GenderField({
   defaultValue,
   error,
@@ -177,7 +164,7 @@ Application.GenderField = function GenderField({
   return (
     <Field error={error} label="Gender" labelFor={name} required>
       <Radio.Group>
-        {GENDERS_IN_ORDER.map((value: Gender) => {
+        {APPLICATION_GENDERS.map((value: Gender) => {
           return (
             <Radio
               key={value}
@@ -196,8 +183,6 @@ Application.GenderField = function GenderField({
   );
 };
 
-// NOTE: This field is no longer used for "goals" but the renaming of the
-// database field isn't implemented yet so we're keeping it here for now.
 Application.GoalsField = function GoalsField({
   defaultValue,
   error,
@@ -208,7 +193,7 @@ Application.GoalsField = function GoalsField({
   return (
     <Field
       error={error}
-      label="In what ways have you helped create space, opportunity, or support for Black and Latinx communities? Please provide specific examples of your personal experience."
+      label="What would you like to learn or find through TurkStack?"
       labelFor={name}
       required
     >
@@ -321,7 +306,7 @@ Application.LinkedInField = function LinkedInField({
 
   return (
     <Field
-      description={<LinkedInDescription />}
+      description="Paste the link to your own LinkedIn profile."
       error={error}
       label="LinkedIn Profile/URL"
       labelFor={name}
@@ -331,29 +316,13 @@ Application.LinkedInField = function LinkedInField({
         defaultValue={defaultValue}
         id={name}
         name={name}
-        placeholder="ex: https://www.linkedin.com/in/jehron"
+        placeholder="https://www.linkedin.com/in/your-name"
         readOnly={readOnly}
         required
       />
     </Field>
   );
 };
-
-function LinkedInDescription(props: TextProps) {
-  return (
-    <Text {...props}>
-      Please ensure that your LinkedIn is up to date as it is a determining
-      factor for acceptance. Bonus points if your LinkedIn account is{' '}
-      <Link
-        href="https://www.linkedin.com/help/linkedin/answer/a1637071"
-        target="_blank"
-      >
-        verified
-      </Link>
-      .
-    </Text>
-  );
-}
 
 Application.MajorField = function MajorField({
   defaultValue,
@@ -368,7 +337,7 @@ Application.MajorField = function MajorField({
 
   return (
     <Field
-      description="Please choose the option closest to your major. If your minor is more relevant to this community, please select that instead. If your major/minor is not listed, this might not be the right community for you."
+      description="Choose the closest match or select Other to enter your field."
       error={error}
       label="Major"
       labelFor={name}
@@ -381,59 +350,6 @@ Application.MajorField = function MajorField({
         onSelect={onSelect}
         readOnly={readOnly}
       />
-    </Field>
-  );
-};
-
-const DEMOGRAPHICS_IN_ORDER: Demographic[] = [
-  'disability',
-  'first_generation',
-  'low_income',
-];
-
-const OTHER_DEMOGRAPHICS_IN_ORDER: OtherDemographic[] = [
-  'none_of_the_above',
-  'prefer_not_to_say',
-];
-
-Application.OtherDemographicsField = function OtherDemographicsField({
-  defaultValue,
-  error,
-  name,
-}: FieldProps<string[]>) {
-  const { readOnly } = useContext(ApplicationContext);
-
-  return (
-    <Field error={error} label="Quality of Life" labelFor={name} required>
-      <Checkbox.Group>
-        {DEMOGRAPHICS_IN_ORDER.map((value: Demographic) => {
-          return (
-            <Checkbox
-              key={value}
-              defaultChecked={defaultValue?.includes(value)}
-              id={name + value}
-              label={FORMATTED_DEMOGRAPHICS[value]}
-              name={name}
-              readOnly={readOnly}
-              value={value}
-            />
-          );
-        })}
-
-        {OTHER_DEMOGRAPHICS_IN_ORDER.map((value: OtherDemographic) => {
-          return (
-            <Checkbox
-              key={value}
-              defaultChecked={defaultValue?.includes(value)}
-              id={name + value}
-              label={FORMATTED_OTHER_DEMOGRAPHICS[value]}
-              name={name}
-              readOnly={readOnly}
-              value={value}
-            />
-          );
-        })}
-      </Checkbox.Group>
     </Field>
   );
 };
@@ -488,44 +404,6 @@ Application.OtherSchoolField = function OtherSchoolField({
         readOnly={readOnly}
         required
       />
-    </Field>
-  );
-};
-
-const RACES_IN_ORDER: Race[] = [
-  'black',
-  'hispanic',
-  'native_american',
-  'other',
-  'white',
-  'asian',
-  'middle_eastern',
-];
-
-Application.RaceField = function RaceField({
-  defaultValue,
-  error,
-  name,
-}: FieldProps<Race[]>) {
-  const { readOnly } = useContext(ApplicationContext);
-
-  return (
-    <Field error={error} label="Race & Ethnicity" labelFor={name} required>
-      <Checkbox.Group>
-        {RACES_IN_ORDER.map((value: Race) => {
-          return (
-            <Checkbox
-              key={value}
-              defaultChecked={defaultValue?.includes(value)}
-              id={name + value}
-              label={FORMATTED_RACE[value]}
-              name={name}
-              readOnly={readOnly}
-              value={value}
-            />
-          );
-        })}
-      </Checkbox.Group>
     </Field>
   );
 };
