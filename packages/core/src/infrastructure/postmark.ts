@@ -31,8 +31,8 @@ type SendEmailInput = {
  *
  * @see https://postmarkapp.com/developer/api/email-api#send-a-single-email
  */
-export async function sendEmail(input: SendEmailInput) {
-  if (!POSTMARK_API_TOKEN || POSTMARK_API_TOKEN === 'POSTMARK_API_TEST') {
+export async function sendEmail(input: SendEmailInput, token: string) {
+  if (!token || token === 'POSTMARK_API_TEST') {
     throw new Error('Email delivery is not configured yet.');
   }
 
@@ -42,7 +42,7 @@ export async function sendEmail(input: SendEmailInput) {
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
-      'X-Postmark-Server-Token': POSTMARK_API_TOKEN,
+      'X-Postmark-Server-Token': token,
     },
   });
 

@@ -2,11 +2,23 @@
 
 ## Production
 
-Set `POSTMARK_API_TOKEN` and `POSTMARK_FROM_EMAIL` on the member profile,
-admin dashboard and API. Use the bare address of a verified TurkStack sender
-that can also receive replies. All three services must use
-`ENVIRONMENT=production`. Keep the server token in the hosting provider's
-secret settings.
+Use the same mail settings for the admin dashboard, member profile and API.
+Set `ENVIRONMENT=production` and store credentials in private runtime settings.
+
+| Provider | EMAIL_PROVIDER | Key | Verified sender address |
+| --- | --- | --- | --- |
+| Resend | `resend` | `RESEND_API_KEY` | `RESEND_FROM_EMAIL` |
+| Postmark | `postmark` (default) | `POSTMARK_API_TOKEN` | `POSTMARK_FROM_EMAIL` |
+
+For Resend, verify sending for the domain and use a sending-only key scoped to
+that domain. Leave receiving disabled if another service handles incoming mail.
+Use a bare address that accepts replies, such as `hello@turkstack.org`.
+Resend suppresses delivery to hard-bounced addresses. The application reviewer
+does not query Postmark when using Resend.
+
+Recreate all three services after changing settings. Verify delivery to a test
+mailbox before opening signups. To roll back, restore the previous settings
+and recreate the services. There is no automatic retry via another provider.
 
 ## Local development
 
