@@ -80,7 +80,7 @@ async function getMergedPullRequests(): Promise<PullRequest[]> {
     const response = await fetch(uri, {
       headers: {
         Accept: 'application/vnd.github.v3+json',
-        Authorization: `Bearer ${GITHUB_TOKEN}`,
+        ...(GITHUB_TOKEN && { Authorization: `Bearer ${GITHUB_TOKEN}` }),
       },
     });
 

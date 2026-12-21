@@ -10,7 +10,7 @@ export function StudentRemovedEmail({
   return (
     <Email.Template>
       <Email.Preview>
-        You have violated the ColorStack Code of Conduct.
+        You have violated the TurkStack Code of Conduct.
       </Email.Preview>
 
       <Email.Main>
@@ -20,7 +20,7 @@ export function StudentRemovedEmail({
           We are informing you that you have violated the{' '}
           {externalResources ? (
             <Email.Link href="https://docs.google.com/document/d/10hIOyIJQAdU4ZTvil5ECmRlM34Ds0dPGFNpg18WQ1js">
-              ColorStack Code of Conduct
+              TurkStack Code of Conduct
             </Email.Link>
           ) : (
             'Code of Conduct'
@@ -31,7 +31,7 @@ export function StudentRemovedEmail({
           There have been reports with evidence of you being disrespectful,
           harassing, and/or violent. We have a zero-tolerance policy for this
           type of behavior within our community. As a result, you are
-          permanently banned from the ColorStack Family.
+          permanently banned from the TurkStack Family.
           <br />
           <br />
           This decision is final.
@@ -40,7 +40,7 @@ export function StudentRemovedEmail({
         <Email.Signature>
           Regards,
           <br />
-          The ColorStack Team
+          The TurkStack Team
         </Email.Signature>
       </Email.Main>
     </Email.Template>

@@ -1,6 +1,5 @@
 import { data, type LoaderFunctionArgs, useLoaderData } from 'react-router';
 
-import { getGoogleAuthUri } from '@oyster/core/admin-dashboard/server';
 import { ErrorMessage, Login } from '@oyster/ui';
 
 import { Route } from '@/shared/constants';
@@ -10,10 +9,10 @@ import { commitSession, getSession } from '@/shared/session.server';
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await getSession(request);
 
-  const googleAuthUri = getGoogleAuthUri({
-    clientRedirectUrl: `${ENV.ADMIN_DASHBOARD_URL}/login/oauth`,
-    context: 'admin_login',
-  });
+  const googleAuthUri =
+    ENV.GOOGLE_CLIENT_ID && ENV.GOOGLE_CLIENT_SECRET
+      ? new URL('/auth/google', ENV.ADMIN_DASHBOARD_URL).href
+      : null;
 
   // When a user tries to login via third-party, we'll need to display an error
   // message if they aren't properly authenticated or authorized.

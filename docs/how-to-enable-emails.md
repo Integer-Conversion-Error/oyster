@@ -1,4 +1,14 @@
-# How to Enable Emails
+# Transactional email
+
+## Production
+
+Set `POSTMARK_API_TOKEN` and `POSTMARK_FROM_EMAIL` on the member profile,
+admin dashboard and API. Use the bare address of a verified TurkStack sender
+that can also receive replies. All three services must use
+`ENVIRONMENT=production`. Keep the server token in the hosting provider's
+secret settings.
+
+## Local development
 
 By the end of this guide, you should be able to send emails in our applications
 using your own email account!

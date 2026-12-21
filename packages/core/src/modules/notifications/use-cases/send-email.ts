@@ -22,11 +22,6 @@ import { getFeatures } from '@/modules/feature-flags/queries/is-feature-flag-ena
 import { ENVIRONMENT } from '@/shared/env';
 import { getNodemailerTransporter } from '../shared/email.utils';
 
-// Constants
-
-const FROM_JEHRON = 'Jehron Petty <jehron@colorstack.org>';
-const FROM_NOTIFICATIONS = 'ColorStack <notifications@colorstack.org>';
-
 // Functions
 
 /**
@@ -61,20 +56,11 @@ export async function sendEmail(input: EmailTemplate) {
 }
 
 async function sendEmailWithPostmark(input: EmailTemplate) {
-  const from = match(input.name)
-    .with('application-accepted', () => FROM_JEHRON)
-    .with('application-created', () => FROM_NOTIFICATIONS)
-    .with('application-rejected', () => FROM_NOTIFICATIONS)
-    .with('one-time-code-sent', () => FROM_NOTIFICATIONS)
-    .with('primary-email-changed', () => FROM_NOTIFICATIONS)
-    .with('resume-submitted', () => FROM_NOTIFICATIONS)
-    .with('referral-accepted', () => FROM_NOTIFICATIONS)
-    .with('referral-sent', () => FROM_NOTIFICATIONS)
-    .with('student-anniversary', () => FROM_NOTIFICATIONS)
-    .with('student-attended-onboarding', () => FROM_NOTIFICATIONS)
-    .with('student-graduation', () => FROM_NOTIFICATIONS)
-    .with('student-removed', () => FROM_NOTIFICATIONS)
-    .exhaustive();
+  const sender = process.env.POSTMARK_FROM_EMAIL;
+
+  if (!sender) {
+    throw new Error('POSTMARK_FROM_EMAIL must be configured in production.');
+  }
 
   const attachments = await getAttachments(input);
 
@@ -86,9 +72,9 @@ async function sendEmailWithPostmark(input: EmailTemplate) {
         Name: attachment.name,
       };
     }),
-    From: from,
+    From: `TurkStack <${sender}>`,
     HtmlBody: await getHtml(input),
-    ReplyTo: 'noreply@colorstack.org',
+    ReplyTo: sender,
     Subject: getSubject(input),
     To: input.to,
   });
@@ -194,13 +180,13 @@ async function getHtml(input: EmailTemplate): Promise<string> {
 function getSubject(input: EmailTemplate): string {
   const subject = match(input)
     .with({ name: 'application-accepted' }, () => {
-      return 'Welcome to ColorStack | Next Steps';
+      return 'Welcome to TurkStack | Next Steps';
     })
     .with({ name: 'application-created' }, () => {
-      return 'Thank You for Applying to ColorStack';
+      return 'Thank You for Applying to TurkStack';
     })
     .with({ name: 'application-rejected' }, () => {
-      return 'Your ColorStack Application';
+      return 'Your TurkStack Application';
     })
     .with({ name: 'one-time-code-sent' }, ({ data }) => {
       return `Your One-Time Code is ${data.code}`;
@@ -212,7 +198,7 @@ function getSubject(input: EmailTemplate): string {
       return 'Your Referral Was Accepted!';
     })
     .with({ name: 'referral-sent' }, () => {
-      return "You've Been Referred to Join ColorStack!";
+      return "You've Been Referred to Join TurkStack!";
     })
     .with({ name: 'resume-submitted' }, ({ data }) => {
       return `Confirmation: ${data.resumeBookName} Resume Book! ✅`;
@@ -224,10 +210,10 @@ function getSubject(input: EmailTemplate): string {
       return "Onboarding Session, ✅! What's Next?";
     })
     .with({ name: 'student-graduation' }, () => {
-      return "Don't lose access to ColorStack! 😰";
+      return "Don't lose access to TurkStack! 😰";
     })
     .with({ name: 'student-removed' }, () => {
-      return 'An Update on Your ColorStack Membership';
+      return 'An Update on Your TurkStack Membership';
     })
     .exhaustive();
 

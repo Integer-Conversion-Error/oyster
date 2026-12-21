@@ -140,40 +140,10 @@ Email.Preview = function EmailPreview({ children }: EmailPreviewProps) {
   return <Preview>{children as string}</Preview>;
 };
 
-type EmailSignatureProps = {
-  children?: React.ReactNode;
-  type?: 'colorstack' | 'jehron';
-};
-
-const EmailSignatureContent: Record<
-  Required<EmailSignatureProps>['type'],
-  React.ReactNode
-> = {
-  colorstack: (
-    <>
-      Best,
-      <br />
-      The ColorStack Team
-    </>
-  ),
-  jehron: (
-    <>
-      Best,
-      <br />
-      Jehron Petty
-      <br />
-      Founder & CEO
-    </>
-  ),
-};
-
-Email.Signature = function EmailSignature({
-  children,
-  type = 'colorstack',
-}: EmailSignatureProps) {
+Email.Signature = function EmailSignature({ children }: PropsWithChildren) {
   return (
     <Email.Text marginBottom="0px" marginTop="32px">
-      {children || EmailSignatureContent[type]}
+      {children || 'The TurkStack Team'}
     </Email.Text>
   );
 };

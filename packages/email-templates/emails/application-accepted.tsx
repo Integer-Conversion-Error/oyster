@@ -14,14 +14,14 @@ export function ApplicationAcceptedEmail({
   return (
     <Email.Template>
       <Email.Preview>
-        Welcome to the ColorStack family, {firstName}! ❤️ Here are your next
+        Welcome to the TurkStack family, {firstName}! ❤️ Here are your next
         steps to join our community:
       </Email.Preview>
 
       <Email.Main>
         <Email.Text>Hi {firstName},</Email.Text>
         <Email.Text>
-          Congratulations, you've been accepted to the ColorStack family! 🎉
+          Congratulations, you've been accepted to the TurkStack family! 🎉
         </Email.Text>
 
         <Email.Image
@@ -46,12 +46,11 @@ export function ApplicationAcceptedEmail({
                 }
                 fontWeight="bold"
               >
-                Complete your ColorStack profile
+                Complete your TurkStack profile
               </Email.Link>
               . This should only take about 5 minutes. Upon completion, you'll
               have full access to your <b>Member Profile</b>. This is the
-              powerhouse of your ColorStack membership. 💪 Take a few minutes
-              to:
+              powerhouse of your TurkStack membership. 💪 Take a few minutes to:
             </Email.Text>
 
             <ul>
@@ -97,7 +96,7 @@ export function ApplicationAcceptedEmail({
 
               <li>
                 <Email.Text fontWeight="700">
-                  Get involved with your local ColorStack chapter.
+                  Get involved with a local ColorStack chapter.
                 </Email.Text>
 
                 <ul>
@@ -136,7 +135,7 @@ export function ApplicationAcceptedEmail({
           Let's grow, together.
         </Email.Text>
 
-        <Email.Signature type="jehron" />
+        <Email.Signature />
 
         {slack && (
           <Email.Text>

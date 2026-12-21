@@ -23,11 +23,7 @@ export function ApplicationRejectedEmail({
           into our community at this time. {!!reason && <>{reason}</>}
         </Email.Text>
 
-        <Email.Text>
-          If you are interested in attending any of our public events, please
-          feel free to check out our social media (@colorstackorg) for the most
-          up to date information. Good luck in all of your future endeavors.
-        </Email.Text>
+        <Email.Text>Thank you for your interest in TurkStack.</Email.Text>
 
         <Email.Signature />
       </Email.Main>

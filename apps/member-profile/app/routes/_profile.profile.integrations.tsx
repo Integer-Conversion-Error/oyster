@@ -23,9 +23,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     .executeTakeFirstOrThrow();
 
   const githubOauthUri = run(() => {
+    if (!ENV.GITHUB_OAUTH_CLIENT_ID || !ENV.GITHUB_OAUTH_CLIENT_SECRET) {
+      return null;
+    }
+
     const url = new URL('https://github.com/login/oauth/authorize');
 
-    url.searchParams.set('client_id', ENV.GITHUB_OAUTH_CLIENT_ID || '');
+    url.searchParams.set('client_id', ENV.GITHUB_OAUTH_CLIENT_ID);
 
     return url.toString();
   });
@@ -65,7 +69,7 @@ type IntegrationCardProps = {
   isConnected: boolean;
   logo: `/images/${string}.svg`;
   name: string;
-  oauthUri: string;
+  oauthUri: string | null;
 };
 
 // TODO: There's a lot of custom styling here that really should be in the
@@ -87,6 +91,8 @@ function IntegrationCard({
 
         {isConnected ? (
           <Pill color="success">Connected</Pill>
+        ) : !oauthUri ? (
+          <Text color="gray-500">Unavailable</Text>
         ) : (
           <a
             className="rounded-full border border-gray-200 px-2 py-1 text-sm hover:bg-gray-100"
