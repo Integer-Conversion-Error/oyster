@@ -123,7 +123,9 @@ export async function onRegisteredForEvent({
       'First Name': student.firstName,
       'Last Name': student.lastName,
       Gender: FORMATTED_GENDER[student.gender as Gender],
-      'Graduation Year': student.graduationYear.toString(),
+      ...(student.graduationYear && {
+        'Graduation Year': student.graduationYear,
+      }),
       'Member #': student.number,
       'Registered On': new Date().toISOString(),
     },

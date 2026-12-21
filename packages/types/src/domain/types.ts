@@ -73,7 +73,16 @@ export const EducationLevel = {
   UNDERGRADUATE: 'undergraduate',
 } as const;
 
+export const APPLICATION_GENDERS = [
+  'male',
+  'female',
+  'prefer_not_to_say',
+] as const;
+
+// Older records retain the exact answers originally provided.
 export const Gender = {
+  MALE: 'male',
+  FEMALE: 'female',
   CISGENDER_MAN: 'cisgender_man',
   CISGENDER_WOMAN: 'cisgender_woman',
   NON_BINARY: 'non_binary',
@@ -85,10 +94,12 @@ export const Gender = {
 export type Gender = ExtractValue<typeof Gender>;
 
 export const FORMATTED_GENDER: Record<Gender, string> = {
+  male: 'Male',
+  female: 'Female',
   cisgender_man: 'Cisgender Man',
   cisgender_woman: 'Cisgender Woman',
   non_binary: 'Gender Non-Conforming/Non-Binary',
-  prefer_not_to_say: 'Prefer Not to Say',
+  prefer_not_to_say: 'Rather not say',
   transgender_man: 'Transgender Man',
   transgender_woman: 'Transgender Woman',
 };

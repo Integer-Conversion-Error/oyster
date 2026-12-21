@@ -11,7 +11,14 @@ import {
 import { z } from 'zod';
 
 import { apply } from '@oyster/core/applications';
-import { Application, ApplyInput } from '@oyster/core/applications/ui';
+import {
+  Application,
+  ApplicationFields,
+  ApplyInput,
+  CareerField,
+  CommunityFields,
+} from '@oyster/core/applications/ui';
+import { requireFeature } from '@oyster/core/feature-flags';
 import { getLinkedInAuthUri } from '@oyster/core/member-profile/server';
 import { buildMeta } from '@oyster/core/react-router';
 import { getReferral } from '@oyster/core/referrals';
@@ -21,11 +28,8 @@ import {
   ErrorMessage,
   Field,
   getErrors,
-  Link,
   Login,
   Text,
-  type TextProps,
-  validateForm,
 } from '@oyster/ui';
 import { getCookie } from '@oyster/utils';
 
@@ -34,9 +38,9 @@ import { commitSession, getSession } from '@/shared/session.server';
 
 export const meta: MetaFunction = () => {
   return buildMeta({
-    description: `Apply to join the largest community of Black and Latinx Computer Science college students.`,
-    image: '/images/og_apply.jpg',
-    title: 'Apply to ColorStack',
+    description:
+      'Join TurkStack, a community for Turkic people in tech and their allies.',
+    title: 'Apply to TurkStack',
   });
 };
 
@@ -71,7 +75,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
 
   return {
-    email: linkedInInfo.email.endsWith('.edu') ? linkedInInfo.email : undefined,
+    email: linkedInInfo.email,
     isLinkedInAuthenticated: true,
   };
 }
@@ -113,6 +117,7 @@ function getAuthenticatedLinkedInInfo(request: Request) {
 }
 
 export async function action({ request }: ActionFunctionArgs) {
+  await requireFeature('family_application');
   const linkedInInfo = getAuthenticatedLinkedInInfo(request);
 
   if (!linkedInInfo) {
@@ -138,18 +143,20 @@ export async function action({ request }: ActionFunctionArgs) {
   form.set('firstName', linkedInInfo.firstName);
   form.set('lastName', linkedInInfo.lastName);
 
-  const result = await validateForm(
-    {
-      ...Object.fromEntries(form),
-      otherDemographics: form.getAll('otherDemographics'),
-      race: form.getAll('race'),
-    },
-    ApplyInput
-  );
+  const result = ApplyInput.safeParse({
+    ...Object.fromEntries(form),
+    turkicBackgrounds: form.getAll('turkicBackgrounds'),
+  });
 
-  if (!result.ok) {
+  if (!result.success) {
+    const errors = Object.fromEntries(
+      Object.entries(result.error.flatten().fieldErrors).map(
+        ([key, messages]) => [key, messages[0]]
+      )
+    );
+
     return data(
-      { error: 'Please fix the issues above.', errors: result.errors } as const,
+      { error: 'Please check the highlighted fields.', errors },
       { status: 400 }
     );
   }
@@ -169,27 +176,18 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-const keys = ApplyInput.keyof().enum;
+const keys = ApplicationFields.keyof().enum;
 
 export default function ApplicationPage() {
   const { isLinkedInAuthenticated } = useLoaderData<typeof loader>();
 
   return (
     <>
-      <div className="mb-8 flex flex-col gap-4">
-        <Text color="gray-500">
-          We exist to increase the number of Black and Latinx Computer Science
-          graduates who go on to launch rewarding technical careers.
-        </Text>
-
-        <Text color="gray-500">
-          Our goal is to remove barriers and create pathways for students
-          pursuing careers in technology. While our work centers on supporting
-          Black and Latinx students, we welcome any undergraduate CS student who
-          shares our vision of a more diverse and inclusive tech industry to
-          apply.
-        </Text>
-      </div>
+      <Text color="gray-500">
+        TurkStack is for people with Turkic roots and friends of the community.
+        Whether you’re studying, looking for your first role or already working
+        in tech, we’d love to hear from you.
+      </Text>
 
       {isLinkedInAuthenticated ? (
         <ApplicationForm />
@@ -204,7 +202,12 @@ function LinkedInAuthentication() {
   const { linkedInAuthUri } = useLoaderData<typeof loader>();
 
   if (!linkedInAuthUri) {
-    return null;
+    return (
+      <Text>
+        LinkedIn sign-in is unavailable right now. Please try again later or
+        email hello@turkstack.org.
+      </Text>
+    );
   }
 
   return (
@@ -220,7 +223,10 @@ function LinkedInAuthentication() {
 
 function ApplicationForm() {
   const { email } = useLoaderData<typeof loader>();
-  const { error, errors } = getErrors(useActionData<typeof action>());
+  const { error, errors } =
+    getErrors<Partial<Record<keyof ApplyInput, string>>>(
+      useActionData<typeof action>()
+    );
 
   return (
     <Form className="form" data-gap="2rem" method="post">
@@ -234,36 +240,38 @@ function ApplicationForm() {
           error={errors.linkedInUrl}
           name={keys.linkedInUrl}
         />
-        <Application.SchoolField error={errors.schoolId} name={keys.schoolId} />
-        <Application.OtherSchoolField
-          error={errors.otherSchool}
-          name={keys.otherSchool}
-        />
-        <Application.MajorField error={errors.major} name={keys.major} />
-        <Application.OtherMajorField
-          error={errors.otherMajor}
-          name={keys.otherMajor}
-        />
-        <Application.EducationLevelField
-          error={errors.educationLevel}
-          name={keys.educationLevel}
-        />
-        <Application.GraduationDateField
-          month={{
-            error: errors.graduationMonth,
-            name: keys.graduationMonth,
-          }}
-          year={{
-            error: errors.graduationYear,
-            name: keys.graduationYear,
-          }}
-        />
-        <Application.RaceField error={errors.race} name={keys.race} />
+        <CommunityFields errors={errors} />
+        <CareerField errors={errors}>
+          <Application.SchoolField
+            error={errors.schoolId}
+            name={keys.schoolId}
+          />
+          <Application.OtherSchoolField
+            error={errors.otherSchool}
+            name={keys.otherSchool}
+          />
+          <Application.MajorField error={errors.major} name={keys.major} />
+          <Application.OtherMajorField
+            error={errors.otherMajor}
+            name={keys.otherMajor}
+          />
+          <Application.EducationLevelField
+            error={errors.educationLevel}
+            name={keys.educationLevel}
+          />
+          <Application.GraduationDateField
+            month={{
+              error: errors.graduationMonth,
+              name: keys.graduationMonth,
+            }}
+            year={{
+              error: errors.graduationYear,
+              name: keys.graduationYear,
+            }}
+          />
+        </CareerField>
         <Application.GenderField error={errors.gender} name={keys.gender} />
-        <Application.OtherDemographicsField
-          error={errors.otherDemographics}
-          name={keys.otherDemographics}
-        />
+
         <Application.ContributionField
           error={errors.contribution}
           name={keys.contribution}
@@ -272,14 +280,14 @@ function ApplicationForm() {
       </Application>
 
       <Field
-        description={<CodeOfConductDescription />}
+        error={errors.codeOfConduct}
         labelFor={keys.codeOfConduct}
-        label="Code of Conduct"
+        label="Community agreement"
         required
       >
         <Checkbox
           id={keys.codeOfConduct}
-          label="I have read, understand and will comply with the ColorStack Code of Conduct."
+          label="I’ll treat other members with respect, keep private conversations private and ask before sharing anyone’s work."
           name={keys.codeOfConduct}
           required
           value="1"
@@ -290,20 +298,5 @@ function ApplicationForm() {
 
       <Button.Submit fill>Apply</Button.Submit>
     </Form>
-  );
-}
-
-function CodeOfConductDescription(props: TextProps) {
-  return (
-    <Text {...props}>
-      Please read the{' '}
-      <Link
-        href="https://docs.google.com/document/d/10hIOyIJQAdU4ZTvil5ECmRlM34Ds0dPGFNpg18WQ1js"
-        target="_blank"
-      >
-        ColorStack Code of Conduct
-      </Link>{' '}
-      in full.
-    </Text>
   );
 }

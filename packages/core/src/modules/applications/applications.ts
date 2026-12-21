@@ -3,11 +3,7 @@ import { type SelectExpression, sql } from 'kysely';
 import { match } from 'ts-pattern';
 
 import { type DB, db } from '@oyster/db';
-import {
-  type Application,
-  MemberStatus,
-  OtherDemographic,
-} from '@oyster/types';
+import { type Application, MemberStatus } from '@oyster/types';
 import { id, run } from '@oyster/utils';
 
 import { job, registerWorker } from '@/infrastructure/bull';
@@ -221,7 +217,6 @@ export async function acceptApplication(
         'applications.lastName',
         'applications.linkedInUrl',
         'applications.major',
-        'applications.otherDemographics',
         'applications.otherMajor',
         'applications.otherSchool',
         'applications.race',
@@ -253,7 +248,7 @@ export async function acceptApplication(
           .execute();
       }
 
-      // Some applicants apply multiple times to ColorStack (typically it's an
+      // Some applicants apply multiple times to TurkStack (typically it's an
       // accident) and historically we would _try_ to accept all of their
       // applications, but we can't have multiple members with the same email
       // so it would cause issues. We'll scrap any other pending applications
@@ -264,14 +259,6 @@ export async function acceptApplication(
         .where('id', '!=', application.id)
         .where('status', '=', ApplicationStatus.PENDING)
         .execute();
-
-      const allOtherDemographics = Object.values(OtherDemographic) as string[];
-
-      const otherDemographics = application.otherDemographics.filter(
-        (demographic) => {
-          return !allOtherDemographics.includes(demographic);
-        }
-      );
 
       // Check if there's an existing bulk_removed student to reactivate
       const existingStudentId = await findBulkRemovedStudent(application.email);
@@ -290,11 +277,10 @@ export async function acceptApplication(
             firstName: application.firstName,
             gender: application.gender,
             graduationMonth: application.graduationMonth,
-            graduationYear: application.graduationYear.toString(),
+            graduationYear: application.graduationYear?.toString() ?? null,
             lastName: application.lastName,
             linkedInUrl: application.linkedInUrl,
             major: application.major,
-            otherDemographics,
             otherMajor: application.otherMajor,
             otherSchool: application.otherSchool,
             race: application.race,
@@ -337,12 +323,12 @@ export async function acceptApplication(
             firstName: application.firstName,
             gender: application.gender,
             graduationMonth: application.graduationMonth,
-            graduationYear: application.graduationYear.toString(),
+            graduationYear: application.graduationYear?.toString() ?? null,
             id: studentId,
             lastName: application.lastName,
             linkedInUrl: application.linkedInUrl,
             major: application.major,
-            otherDemographics,
+            otherDemographics: [],
             otherMajor: application.otherMajor,
             otherSchool: application.otherSchool,
             race: application.race,
@@ -418,7 +404,7 @@ export async function acceptApplication(
 }
 
 /**
- * Applies to join the ColorStack family. This also queues a job to send a
+ * Applies to join the TurkStack family. This also queues a job to send a
  * confirmation email to the applicant.
  */
 export async function apply(input: ApplyInput) {
@@ -428,7 +414,7 @@ export async function apply(input: ApplyInput) {
     let referralId: string | undefined;
 
     if (input.referralId) {
-      const referral = await db
+      const referral = await trx
         .updateTable('referrals')
         .set({ status: ReferralStatus.APPLIED })
         .where('id', '=', input.referralId)
@@ -455,11 +441,15 @@ export async function apply(input: ApplyInput) {
         lastName: input.lastName,
         linkedInUrl: input.linkedInUrl,
         major: input.major,
-        otherDemographics: input.otherDemographics,
+        otherDemographics: [],
         otherMajor: input.otherMajor,
         otherSchool: input.otherSchool,
-        race: input.race,
+        race: [],
         referralId,
+        careerStage: input.careerStage,
+        communityConnection: input.communityConnection,
+        turkicBackgrounds: input.turkicBackgrounds,
+        otherTurkicBackground: input.otherTurkicBackground,
         schoolId: input.schoolId,
         status: ApplicationStatus.PENDING,
       })
@@ -543,7 +533,7 @@ const ExpandedRejectionReason: Record<ApplicationRejectionReason, string> = {
     'does not match the information you provided in your application.',
 
   email_already_used:
-    'There is already a ColorStack member with this email address.',
+    'There is already a TurkStack member with this email address.',
 
   // We're not going to email them again since they've already bounced...
   email_bounced: '',
@@ -655,17 +645,11 @@ async function reviewApplication({
     .selectFrom('applications')
     .select([
       'applications.createdAt',
-      'applications.educationLevel',
       'applications.email',
       'applications.firstName',
-      'applications.graduationMonth',
-      'applications.graduationYear',
       'applications.id',
       'applications.linkedInUrl',
-      'applications.major',
-      'applications.race',
       'applications.referralId',
-      'applications.schoolId',
     ])
     .where('id', '=', applicationId)
     .where('status', '=', ApplicationStatus.PENDING)
@@ -675,9 +659,7 @@ async function reviewApplication({
     return;
   }
 
-  const [reject, reason] = await shouldReject(
-    application as ApplicationForDecision
-  );
+  const [reject, reason] = await shouldReject(application);
 
   if (!reject) {
     return;
@@ -717,43 +699,12 @@ async function reviewApplication({
 
 type ApplicationForDecision = Pick<
   Application,
-  | 'createdAt'
-  | 'educationLevel'
-  | 'email'
-  | 'graduationMonth'
-  | 'graduationYear'
-  | 'id'
-  | 'linkedInUrl'
-  | 'major'
-  | 'race'
-  | 'schoolId'
+  'createdAt' | 'email' | 'id' | 'linkedInUrl'
 >;
 
 async function shouldReject(
   application: ApplicationForDecision
 ): Promise<[true, ApplicationRejectionReason] | [false]> {
-  if (application.educationLevel !== 'undergraduate') {
-    return [true, 'not_undergraduate'];
-  }
-
-  const currentDate = new Date();
-  const currentYear = currentDate.getFullYear();
-  const currentMonth = currentDate.getMonth() + 1; // Add 1 for 0-indexed month.
-
-  if (
-    application.graduationYear < currentYear ||
-    application.graduationYear > currentYear + 5
-  ) {
-    return [true, 'not_undergraduate'];
-  }
-
-  if (
-    application.graduationYear === currentYear &&
-    application.graduationMonth < currentMonth
-  ) {
-    return [true, 'not_undergraduate'];
-  }
-
   // Email check - join with students to get status
   const memberWithSameEmail = await db
     .selectFrom('studentEmails')

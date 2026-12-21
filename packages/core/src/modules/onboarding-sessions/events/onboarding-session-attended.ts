@@ -40,10 +40,12 @@ export async function onOnboardingSessionAttended({
       studentsInSession: otherAttendees.map((attendee) => {
         return {
           fullName: `${attendee.firstName} ${attendee.lastName}`,
-          graduationYear: Number(attendee.graduationYear),
+          graduationYear: attendee.graduationYear
+            ? Number(attendee.graduationYear)
+            : null,
           id: attendee.id!,
           linkedInUrl: attendee.linkedInUrl!,
-          school: attendee.school!,
+          school: attendee.school,
         };
       }),
     },

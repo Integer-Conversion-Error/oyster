@@ -17,6 +17,7 @@ export {
 } from './domain/student';
 export {
   Address,
+  APPLICATION_GENDERS,
   Demographic,
   EducationLevel,
   Email,

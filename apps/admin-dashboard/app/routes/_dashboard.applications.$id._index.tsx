@@ -12,21 +12,18 @@ import {
   useNavigation,
 } from 'react-router';
 
-import { type EducationLevel } from '@oyster/core/admin-dashboard/ui';
 import {
   acceptApplication,
   getApplication,
   rejectApplication,
 } from '@oyster/core/applications';
 import { ApplicationRejectionReason } from '@oyster/core/applications/types';
-import { Application } from '@oyster/core/applications/ui';
 import {
-  Application as ApplicationType,
-  type Gender,
-  type Major,
-  type OtherDemographic,
-  type Race,
-} from '@oyster/types';
+  backgrounds,
+  careerStages,
+  connections,
+} from '@oyster/core/applications/ui';
+import { FORMATTED_GENDER, type Gender } from '@oyster/types';
 import { Button, Dropdown, Field, Select, Text } from '@oyster/ui';
 
 import { Route } from '@/shared/constants';
@@ -58,10 +55,12 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
       'applications.lastName',
       'applications.linkedInUrl',
       'applications.major',
-      'applications.otherDemographics',
+      'applications.careerStage',
+      'applications.communityConnection',
+      'applications.turkicBackgrounds',
+      'applications.otherTurkicBackground',
       'applications.otherMajor',
       'applications.otherSchool',
-      'applications.race',
       'applications.status',
     ],
     {
@@ -106,11 +105,11 @@ export async function action({ params, request }: ActionFunctionArgs) {
       }
 
       case 'reject': {
-        await rejectApplication(
-          params.id as string,
-          user(session),
-          reason as ApplicationRejectionReason
-        );
+        if (reason !== 'bad_linkedin' && reason !== 'other') {
+          return data({ error: 'Select a valid reason.' }, { status: 400 });
+        }
+
+        await rejectApplication(params.id as string, user(session), reason);
 
         toast(session, {
           message: 'Application has been rejected.',
@@ -132,25 +131,6 @@ export async function action({ params, request }: ActionFunctionArgs) {
     );
   }
 }
-
-const ApplyFormData = ApplicationType.pick({
-  contribution: true,
-  educationLevel: true,
-  email: true,
-  firstName: true,
-  gender: true,
-  goals: true,
-  graduationMonth: true,
-  graduationYear: true,
-  lastName: true,
-  linkedInUrl: true,
-  major: true,
-  otherDemographics: true,
-  otherMajor: true,
-  otherSchool: true,
-  race: true,
-  schoolId: true,
-});
 
 export default function ApplicationPage() {
   const [showAll, setShowAll] = useState<boolean>(false);
@@ -274,15 +254,6 @@ function RejectDropdown() {
               <option value={ApplicationRejectionReason.BAD_LINKEDIN}>
                 Incorrect or suspicious LinkedIn
               </option>
-              <option value={ApplicationRejectionReason.IS_INTERNATIONAL}>
-                Not enrolled in US or Canada
-              </option>
-              <option value={ApplicationRejectionReason.INELIGIBLE_MAJOR}>
-                Not the right major
-              </option>
-              <option value={ApplicationRejectionReason.NOT_UNDERGRADUATE}>
-                Not an undergrad student
-              </option>
               <option value={ApplicationRejectionReason.OTHER}>Other</option>
             </Select>
           </Field>
@@ -303,138 +274,78 @@ function RejectDropdown() {
   );
 }
 
-const keys = ApplyFormData.keyof().enum;
-
 function ApplicationFieldGroup({
   showAll,
 }: PropsWithChildren<{ showAll: boolean }>) {
-  const { application } = useLoaderData<typeof loader>();
+  const { application: a } = useLoaderData<typeof loader>();
+  const stage = careerStages[a.careerStage as keyof typeof careerStages];
+  const connection =
+    connections[a.communityConnection as keyof typeof connections];
+  const roots = a.turkicBackgrounds.map((key) =>
+    key === 'other'
+      ? a.otherTurkicBackground || 'Other'
+      : backgrounds[key as keyof typeof backgrounds] || key
+  );
+  const school = a.school || a.otherSchool;
+  const academic = !a.careerStage || a.careerStage === 'student';
 
-  return showAll ? (
-    <Application readOnly>
-      <Application.EmailField
-        defaultValue={application.email}
-        name={keys.email}
-      />
-
-      <Application.LinkedInField
-        defaultValue={application.linkedInUrl}
-        name={keys.linkedInUrl}
-      />
-
-      <Application.SchoolField
-        defaultValue={application.school || 'Other'}
-        name={keys.schoolId}
-      />
-
-      <Application.OtherSchoolField
-        defaultValue={application.otherSchool || undefined}
-        name={keys.otherSchool}
-      />
-
-      <Application.MajorField
-        defaultValue={(application.major as Major) || undefined}
-        name={keys.major}
-      />
-
-      <Application.OtherMajorField
-        defaultValue={application.otherMajor || undefined}
-        name={keys.otherMajor}
-      />
-
-      <Application.EducationLevelField
-        defaultValue={
-          (application.educationLevel as EducationLevel) || undefined
+  return (
+    <dl className="flex flex-col gap-4">
+      {stage && <Answer label="Career" value={stage} />}
+      {academic && <Answer label="School" value={school} />}
+      <Answer
+        label={
+          stage ? 'What they hope to find' : 'Original application response'
         }
-        name={keys.educationLevel}
+        value={a.goals}
       />
-
-      <Application.GraduationDateField
-        month={{
-          defaultValue: application.graduationMonth || undefined,
-          name: keys.graduationMonth,
-        }}
-        year={{
-          defaultValue: application.graduationYear,
-          name: keys.graduationYear,
-        }}
+      <Answer
+        label={stage ? 'What they want to share' : 'Original contribution'}
+        value={a.contribution}
       />
-
-      <Application.RaceField
-        defaultValue={(application.race as Race[]) || undefined}
-        name={keys.race}
-      />
-
-      <Application.GenderField
-        defaultValue={(application.gender as Gender) || undefined}
-        name={keys.gender}
-      />
-
-      <Application.OtherDemographicsField
-        defaultValue={
-          (application.otherDemographics as OtherDemographic[]) || undefined
-        }
-        name={keys.otherDemographics}
-      />
-
-      <Application.ContributionField
-        defaultValue={application.contribution}
-        name={keys.contribution}
-      />
-
-      <Application.GoalsField
-        defaultValue={application.goals}
-        name={keys.goals}
-      />
-    </Application>
-  ) : (
-    <Application readOnly>
-      <Application.SchoolField
-        defaultValue={application.school || 'Other'}
-        name={keys.schoolId}
-      />
-
-      <Application.OtherSchoolField
-        defaultValue={application.otherSchool || undefined}
-        name={keys.otherSchool}
-      />
-
-      <Application.MajorField
-        defaultValue={(application.major as Major) || undefined}
-        name={keys.major}
-      />
-
-      <Application.OtherMajorField
-        defaultValue={application.otherMajor || undefined}
-        name={keys.otherMajor}
-      />
-
-      <Application.EducationLevelField
-        defaultValue={
-          (application.educationLevel as EducationLevel) || undefined
-        }
-        name={keys.educationLevel}
-      />
-
-      <Application.GraduationDateField
-        month={{
-          defaultValue: application.graduationMonth || undefined,
-          name: keys.graduationMonth,
-        }}
-        year={{
-          defaultValue: application.graduationYear,
-          name: keys.graduationYear,
-        }}
-      />
-
-      <Application.RaceField
-        defaultValue={(application.race as Race[]) || undefined}
-        name={keys.race}
-      />
-    </Application>
+      {showAll && (
+        <>
+          <Answer label="Email" value={a.email} />
+          <Answer label="LinkedIn" value={a.linkedInUrl} />
+          {academic && (
+            <>
+              <Answer
+                label="Education level"
+                value={a.educationLevel.replaceAll('_', ' ')}
+              />
+              <Answer
+                label="Major"
+                value={a.otherMajor || a.major.replaceAll('_', ' ')}
+              />
+              <Answer
+                label="Graduation"
+                value={[a.graduationMonth, a.graduationYear]
+                  .filter(Boolean)
+                  .join('/')}
+              />
+            </>
+          )}
+          <Answer label="Community connection" value={connection} />
+          {a.communityConnection === 'roots' && (
+            <Answer
+              label="Turkic Background"
+              value={roots.join(', ') || 'Not specified'}
+            />
+          )}
+          <Answer label="Gender" value={FORMATTED_GENDER[a.gender as Gender]} />
+        </>
+      )}
+    </dl>
   );
 }
 
-export function ErrorBoundary() {
-  return <></>;
+function Answer({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+
+  return (
+    <div>
+      <dt className="mb-1 text-sm font-semibold text-gray-500">{label}</dt>
+      <dd className="whitespace-pre-wrap break-words">{value}</dd>
+    </div>
+  );
 }

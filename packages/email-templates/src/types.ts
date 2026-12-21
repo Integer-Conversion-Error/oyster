@@ -78,10 +78,10 @@ export const EmailTemplate = z.discriminatedUnion('name', [
       studentsInSession: z.array(
         z.object({
           fullName: Student.shape.fullName,
-          graduationYear: Student.shape.graduationYear,
+          graduationYear: Student.shape.graduationYear.nullable(),
           id: Student.shape.id,
           linkedInUrl: Student.shape.linkedInUrl,
-          school: z.string(),
+          school: z.string().nullable(),
         })
       ),
     }),

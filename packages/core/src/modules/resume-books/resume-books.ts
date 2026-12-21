@@ -1010,7 +1010,13 @@ export async function submitResume({
           : 'Spring';
 
       const graduationYear =
-        education?.endDate?.getFullYear() || parseInt(member.graduationYear);
+        education.endDate?.getFullYear() || Number(member.graduationYear);
+
+      if (!graduationYear) {
+        throw new Error(
+          'Add an education end date before submitting your resume.'
+        );
+      }
 
       return {
         educationLevel,

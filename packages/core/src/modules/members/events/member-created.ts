@@ -6,21 +6,9 @@ import { type GetBullJobData } from '@/infrastructure/bull.types';
 type StudentCreatedInput = GetBullJobData<'student.created'>;
 
 export async function onMemberCreated(input: StudentCreatedInput) {
-  // This is a pretty silly, but we need the `school` to be populated on the
-  // student when creating the external database record, so we'll fetch a
-  // fresh version of the student.
   const student = await db
     .selectFrom('students')
-    .select([
-      'email',
-      'firstName',
-      'gender',
-      'graduationYear',
-      'id',
-      'lastName',
-      'otherDemographics',
-      'race',
-    ])
+    .select(['email', 'firstName', 'id', 'lastName'])
     .where('id', '=', input.studentId)
     .executeTakeFirstOrThrow();
 
