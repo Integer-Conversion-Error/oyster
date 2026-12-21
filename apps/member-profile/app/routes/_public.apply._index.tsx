@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   type ActionFunctionArgs,
   data,
@@ -34,7 +35,7 @@ import { commitSession, getSession } from '@/shared/session.server';
 
 export const meta: MetaFunction = () => {
   return buildMeta({
-    description: `Join TurkStack, a community for students in tech with ties to Türkiye.`,
+    description: `Join TurkStack, a community for people in tech with ties to Türkiye.`,
     image: '/images/og_apply.jpg',
     title: 'Apply to TurkStack',
   });
@@ -177,9 +178,8 @@ export default function ApplicationPage() {
     <>
       <div className="mb-8 flex flex-col gap-4">
         <Text color="gray-500">
-          TurkStack connects students in Türkiye and around the world who share
-          an interest in technology. Meet peers, find mentors, and share
-          opportunities.
+          TurkStack connects people in tech across Türkiye and the Turkish
+          diaspora. You can join at any career stage, with or without a degree.
         </Text>
       </div>
 
@@ -211,6 +211,7 @@ function LinkedInAuthentication() {
 }
 
 function ApplicationForm() {
+  const [includeEducation, setIncludeEducation] = useState(false);
   const { email } = useLoaderData<typeof loader>();
   const { error, errors } = getErrors(useActionData<typeof action>());
 
@@ -226,30 +227,45 @@ function ApplicationForm() {
           error={errors.linkedInUrl}
           name={keys.linkedInUrl}
         />
-        <Application.SchoolField error={errors.schoolId} name={keys.schoolId} />
-        <Application.OtherSchoolField
-          error={errors.otherSchool}
-          name={keys.otherSchool}
-        />
-        <Application.MajorField error={errors.major} name={keys.major} />
-        <Application.OtherMajorField
-          error={errors.otherMajor}
-          name={keys.otherMajor}
-        />
-        <Application.EducationLevelField
-          error={errors.educationLevel}
-          name={keys.educationLevel}
-        />
-        <Application.GraduationDateField
-          month={{
-            error: errors.graduationMonth,
-            name: keys.graduationMonth,
-          }}
-          year={{
-            error: errors.graduationYear,
-            name: keys.graduationYear,
-          }}
-        />
+        <label>
+          <input
+            type="checkbox"
+            checked={includeEducation}
+            onChange={(event) => setIncludeEducation(event.target.checked)}
+          />{' '}
+          Include my current studies (optional)
+        </label>
+        {includeEducation && (
+          <>
+            <Application.SchoolField
+              error={errors.schoolId}
+              name={keys.schoolId}
+            />
+            <Application.OtherSchoolField
+              error={errors.otherSchool}
+              name={keys.otherSchool}
+            />
+            <Application.MajorField error={errors.major} name={keys.major} />
+            <Application.OtherMajorField
+              error={errors.otherMajor}
+              name={keys.otherMajor}
+            />
+            <Application.EducationLevelField
+              error={errors.educationLevel}
+              name={keys.educationLevel}
+            />
+            <Application.GraduationDateField
+              month={{
+                error: errors.graduationMonth,
+                name: keys.graduationMonth,
+              }}
+              year={{
+                error: errors.graduationYear,
+                name: keys.graduationYear,
+              }}
+            />
+          </>
+        )}
         <Application.GenderField error={errors.gender} name={keys.gender} />
         <Application.OtherDemographicsField
           error={errors.otherDemographics}

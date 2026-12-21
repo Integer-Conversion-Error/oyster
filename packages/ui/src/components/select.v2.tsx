@@ -21,14 +21,17 @@ import { Check, ChevronDown, ChevronUp } from 'react-feather';
 import { getInputCn } from './input';
 import { cx } from '../utils/cx';
 
-type Props = SelectProps &
-  Pick<SelectTriggerProps, 'id'> &
+type Props = SelectProps & { viewportClassName?: string } & Pick<
+    SelectTriggerProps,
+    'id'
+  > &
   Pick<SelectValueProps, 'id' | 'placeholder'>;
 
 export function Select({
   children,
   id,
   placeholder = 'Select...',
+  viewportClassName,
   ...props
 }: Props) {
   return (
@@ -49,12 +52,19 @@ export function Select({
       </Trigger>
 
       <Portal>
-        <Content className="w-fit max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm">
+        <Content
+          position={viewportClassName ? 'popper' : 'item-aligned'}
+          className={cx(
+            'w-fit max-w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm',
+            viewportClassName &&
+              'z-50 max-h-[var(--radix-select-content-available-height)] w-[var(--radix-select-trigger-width)]'
+          )}
+        >
           <ScrollUpButton className="flex h-6 cursor-default items-center justify-center bg-gray-50">
             <ChevronUp size={16} />
           </ScrollUpButton>
 
-          <Viewport className="p-1">{children}</Viewport>
+          <Viewport className={viewportClassName ?? 'p-1'}>{children}</Viewport>
 
           <ScrollDownButton className="flex h-6 cursor-default items-center justify-center bg-gray-50">
             <ChevronDown size={16} />

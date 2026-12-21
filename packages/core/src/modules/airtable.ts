@@ -97,7 +97,8 @@ const AirtableMemberRecord = Student.pick({
   otherDemographics: true,
 }).extend({
   graduationMonth: z.number().nullable(),
-  school: z.string().optional(),
+  school: z.string().nullish(),
+  graduationYear: Student.shape.graduationYear.nullable(),
 });
 
 type AirtableMemberRecord = z.infer<typeof AirtableMemberRecord>;
@@ -143,7 +144,9 @@ async function createAirtableMemberRecord({
     data: {
       'ColorStack ID': studentId,
       Email: record.email,
-      'Expected Graduation Year': record.graduationYear.toString(),
+      ...(record.graduationYear && {
+        'Expected Graduation Year': record.graduationYear.toString(),
+      }),
       'First Name': record.firstName,
       'Last Name': record.lastName,
       'LinkedIn Profile/URL': record.linkedInUrl,
@@ -152,7 +155,7 @@ async function createAirtableMemberRecord({
       'Quality of Life': record.otherDemographics.map((demographic) => {
         return FORMATTED_DEMOGRAPHICS[demographic];
       }),
-      School: record.school,
+      School: record.school ?? undefined,
       ...(record.graduationMonth && {
         'Expected Graduation Month': record.graduationMonth.toString(),
       }),

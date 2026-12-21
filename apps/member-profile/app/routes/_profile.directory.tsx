@@ -197,6 +197,8 @@ async function listAllGraduationYears() {
     .selectFrom('students')
     .select(['graduationYear', (eb) => eb.fn.countAll().as('count')])
     .where('students.joinedMemberDirectoryAt', 'is not', null)
+    .where('graduationYear', 'is not', null)
+    .$narrowType<{ graduationYear: string }>()
     .groupBy('graduationYear')
     .orderBy('graduationYear', 'desc')
     .execute();

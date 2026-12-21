@@ -271,15 +271,6 @@ function RejectDropdown() {
               <option value={ApplicationRejectionReason.BAD_LINKEDIN}>
                 Incorrect or suspicious LinkedIn
               </option>
-              <option value={ApplicationRejectionReason.IS_INTERNATIONAL}>
-                Not enrolled in US or Canada
-              </option>
-              <option value={ApplicationRejectionReason.INELIGIBLE_MAJOR}>
-                Not the right major
-              </option>
-              <option value={ApplicationRejectionReason.NOT_UNDERGRADUATE}>
-                Not an undergrad student
-              </option>
               <option value={ApplicationRejectionReason.OTHER}>Other</option>
             </Select>
           </Field>
@@ -319,43 +310,43 @@ function ApplicationFieldGroup({
         name={keys.linkedInUrl}
       />
 
-      <Application.SchoolField
-        defaultValue={application.school || 'Other'}
-        name={keys.schoolId}
-      />
-
-      <Application.OtherSchoolField
-        defaultValue={application.otherSchool || undefined}
-        name={keys.otherSchool}
-      />
-
-      <Application.MajorField
-        defaultValue={(application.major as Major) || undefined}
-        name={keys.major}
-      />
-
-      <Application.OtherMajorField
-        defaultValue={application.otherMajor || undefined}
-        name={keys.otherMajor}
-      />
-
-      <Application.EducationLevelField
-        defaultValue={
-          (application.educationLevel as EducationLevel) || undefined
-        }
-        name={keys.educationLevel}
-      />
-
-      <Application.GraduationDateField
-        month={{
-          defaultValue: application.graduationMonth || undefined,
-          name: keys.graduationMonth,
-        }}
-        year={{
-          defaultValue: application.graduationYear,
-          name: keys.graduationYear,
-        }}
-      />
+      {application.educationLevel && (
+        <>
+          {' '}
+          <Application.SchoolField
+            defaultValue={application.school || 'Other'}
+            name={keys.schoolId}
+          />
+          <Application.OtherSchoolField
+            defaultValue={application.otherSchool || undefined}
+            name={keys.otherSchool}
+          />
+          <Application.MajorField
+            defaultValue={(application.major as Major) || undefined}
+            name={keys.major}
+          />
+          <Application.OtherMajorField
+            defaultValue={application.otherMajor || undefined}
+            name={keys.otherMajor}
+          />
+          <Application.EducationLevelField
+            defaultValue={
+              (application.educationLevel as EducationLevel) || undefined
+            }
+            name={keys.educationLevel}
+          />
+          <Application.GraduationDateField
+            month={{
+              defaultValue: application.graduationMonth || undefined,
+              name: keys.graduationMonth,
+            }}
+            year={{
+              defaultValue: application.graduationYear ?? undefined,
+              name: keys.graduationYear,
+            }}
+          />{' '}
+        </>
+      )}
 
       <Application.GenderField
         defaultValue={(application.gender as Gender) || undefined}
@@ -381,43 +372,43 @@ function ApplicationFieldGroup({
     </Application>
   ) : (
     <Application readOnly>
-      <Application.SchoolField
-        defaultValue={application.school || 'Other'}
-        name={keys.schoolId}
-      />
-
-      <Application.OtherSchoolField
-        defaultValue={application.otherSchool || undefined}
-        name={keys.otherSchool}
-      />
-
-      <Application.MajorField
-        defaultValue={(application.major as Major) || undefined}
-        name={keys.major}
-      />
-
-      <Application.OtherMajorField
-        defaultValue={application.otherMajor || undefined}
-        name={keys.otherMajor}
-      />
-
-      <Application.EducationLevelField
-        defaultValue={
-          (application.educationLevel as EducationLevel) || undefined
-        }
-        name={keys.educationLevel}
-      />
-
-      <Application.GraduationDateField
-        month={{
-          defaultValue: application.graduationMonth || undefined,
-          name: keys.graduationMonth,
-        }}
-        year={{
-          defaultValue: application.graduationYear,
-          name: keys.graduationYear,
-        }}
-      />
+      {application.educationLevel && (
+        <>
+          {' '}
+          <Application.SchoolField
+            defaultValue={application.school || 'Other'}
+            name={keys.schoolId}
+          />
+          <Application.OtherSchoolField
+            defaultValue={application.otherSchool || undefined}
+            name={keys.otherSchool}
+          />
+          <Application.MajorField
+            defaultValue={(application.major as Major) || undefined}
+            name={keys.major}
+          />
+          <Application.OtherMajorField
+            defaultValue={application.otherMajor || undefined}
+            name={keys.otherMajor}
+          />
+          <Application.EducationLevelField
+            defaultValue={
+              (application.educationLevel as EducationLevel) || undefined
+            }
+            name={keys.educationLevel}
+          />
+          <Application.GraduationDateField
+            month={{
+              defaultValue: application.graduationMonth || undefined,
+              name: keys.graduationMonth,
+            }}
+            year={{
+              defaultValue: application.graduationYear ?? undefined,
+              name: keys.graduationYear,
+            }}
+          />{' '}
+        </>
+      )}
     </Application>
   );
 }

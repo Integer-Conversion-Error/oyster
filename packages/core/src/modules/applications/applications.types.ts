@@ -55,8 +55,18 @@ export const ApplyInput = Application.pick({
 
   referralId: true,
   schoolId: true,
-}).extend({
-  codeOfConduct: BooleanInput,
-});
+})
+  .partial({
+    educationLevel: true,
+    major: true,
+    graduationMonth: true,
+    graduationYear: true,
+  })
+  .extend({
+    codeOfConduct: BooleanInput.refine(
+      (value) => value,
+      'Please agree to the code of conduct.'
+    ),
+  });
 
 export type ApplyInput = z.infer<typeof ApplyInput>;

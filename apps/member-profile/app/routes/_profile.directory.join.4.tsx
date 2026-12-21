@@ -22,14 +22,7 @@ import {
   IcebreakerResponse,
 } from '@oyster/core/member-profile/ui';
 import { db } from '@oyster/db';
-import {
-  Button,
-  Field,
-  getErrors,
-  Select,
-  Textarea,
-  validateForm,
-} from '@oyster/ui';
+import { Button, Field, getErrors, Textarea, validateForm } from '@oyster/ui';
 import { id } from '@oyster/utils';
 
 import {
@@ -39,7 +32,7 @@ import {
 import {
   IcebreakersProvider,
   type PromptNumber,
-  useIcebreakerContext,
+  IcebreakerSelect,
 } from '@/shared/components/profile.icebreakers';
 import { Route } from '@/shared/constants';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
@@ -157,15 +150,6 @@ function IcebreakerGroup({ number }: IcebreakerGroupProps) {
 
   const { errors } = getErrors(useActionData<typeof action>());
 
-  const { promptIds, setPromptId } = useIcebreakerContext();
-
-  const availablePrompts = icebreakerPrompts.filter((prompt) => {
-    const { [number]: _, ...otherPromptIds } = promptIds;
-    const promptIdsAlreadyUsed = Object.values(otherPromptIds).filter(Boolean);
-
-    return !promptIdsAlreadyUsed.includes(prompt.id);
-  });
-
   const label = match(number)
     .with('1', () => 'Icebreaker #1')
     .with('2', () => 'Icebreaker #2')
@@ -194,23 +178,11 @@ function IcebreakerGroup({ number }: IcebreakerGroupProps) {
         labelFor={promptName}
         required
       >
-        <Select
-          defaultValue={response?.promptId}
-          id={promptName}
+        <IcebreakerSelect
           name={promptName}
-          onChange={(e) => {
-            setPromptId(number, e.currentTarget.value);
-          }}
-          required
-        >
-          {availablePrompts.map((prompt) => {
-            return (
-              <option key={prompt.id} value={prompt.id}>
-                {prompt.text}
-              </option>
-            );
-          })}
-        </Select>
+          number={number}
+          prompts={icebreakerPrompts}
+        />
       </Field>
 
       <Field error={errors[responseName]} labelFor={responseName} required>

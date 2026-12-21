@@ -64,9 +64,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
  * @param reason - The raw rejection reason.
  * @returns A formatted, user-friendly explanation of the rejection reason.
  *
- * @example
- * // Returns "Your referral was rejected because they are not the right major."
- * formatRejectionReason('ineligible_major');
  **/
 function formatRejectionReason(reason: string | null): string | undefined {
   const prefix = 'Your referral was rejected because ';
@@ -79,14 +76,9 @@ function formatRejectionReason(reason: string | null): string | undefined {
       return prefix + 'their email bounced.';
 
     case ApplicationRejectionReason.IS_INTERNATIONAL:
-      return prefix + 'they are not enrolled in the US or Canada.';
-
     case ApplicationRejectionReason.INELIGIBLE_MAJOR:
-      return prefix + 'they are not the right major.';
-
     case ApplicationRejectionReason.NOT_UNDERGRADUATE:
-      return prefix + 'they are not an undergraduate student.';
-
+      return 'This referral was reviewed under previous membership criteria.';
     default:
       return undefined;
   }

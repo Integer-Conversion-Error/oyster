@@ -76,7 +76,7 @@ Application.ContributionField = function ContributionField({
 
   return (
     <Field
-      description="As a member, you'll have access to our opportunities and resources, but we're committed to welcoming students who will actively contribute to and strengthen our community."
+      description="Share what you hope to learn and what you can offer others."
       error={error}
       label="Why are you interested in joining TurkStack? How do you plan to contribute to the community?"
       labelFor={name}
@@ -138,7 +138,7 @@ Application.EmailField = function EmailField({
 
   return (
     <Field
-      description="Use your school email, such as a .edu.tr, .edu or .ca address. Check that you can receive mail there."
+      description="Use a personal, work or school email you can access."
       error={error}
       label="Email"
       labelFor={name}
@@ -366,7 +366,7 @@ Application.MajorField = function MajorField({
 
   return (
     <Field
-      description="Please choose the option closest to your major. If your minor is more relevant to this community, please select that instead. If your major/minor is not listed, this might not be the right community for you."
+      description="Select your field of study or choose Other."
       error={error}
       label="Major"
       labelFor={name}

@@ -120,15 +120,11 @@ async function getHtml(input: EmailTemplate): Promise<string> {
     .with({ name: 'application-accepted' }, ({ data }) => {
       return ApplicationAcceptedEmail({
         ...data,
-        externalResources: flags?.external_resources,
         slack: flags?.slack,
       });
     })
     .with({ name: 'application-created' }, ({ data }) => {
-      return ApplicationCreatedEmail({
-        ...data,
-        externalResources: flags?.external_resources,
-      });
+      return ApplicationCreatedEmail(data);
     })
     .with({ name: 'application-rejected' }, ({ data }) => {
       return ApplicationRejectedEmail(data);

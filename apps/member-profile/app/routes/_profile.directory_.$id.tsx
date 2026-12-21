@@ -98,7 +98,9 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
         slackUrl: `slack://user?team=${ENV.SLACK_TEAM_ID}&id=${_member.slackId}`,
       }),
     acceptedAt: dayjs(_member.acceptedAt).format('MMMM YYYY'),
-    graduated: parseInt(_member.graduationYear) <= dayjs().year(),
+    graduated:
+      !!_member.graduationYear &&
+      parseInt(_member.graduationYear) <= dayjs().year(),
     headline: formatHeadline({
       graduationYear: _member.graduationYear,
       headline: _member.headline,
@@ -371,11 +373,13 @@ function MemberOverview() {
           label="Joined"
           value={member.acceptedAt}
         />
-        <OverviewItem
-          icon={<BookOpen />}
-          label={member.graduated ? 'Studied at' : 'Studies at'}
-          value={member.school!}
-        />
+        {member.school && (
+          <OverviewItem
+            icon={<BookOpen />}
+            label={member.graduated ? 'Studied at' : 'Studies at'}
+            value={member.school}
+          />
+        )}
         <OverviewItem
           icon={<MapPin />}
           label="Memleket"

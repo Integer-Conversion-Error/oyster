@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { Student } from './student';
-import { Demographic, OtherDemographic } from './types';
+import { Demographic, Email, OtherDemographic } from './types';
 
 // Enums
 
@@ -34,22 +34,7 @@ export const Application = Student.pick({
   .partial({ acceptedAt: true })
   .extend({
     contribution: z.string().trim().min(1),
-    email: z
-      .string()
-      .trim()
-      .min(1)
-      .email()
-      .toLowerCase()
-      .refine((value) => {
-        return (
-          value.endsWith('.edu.tr') ||
-          value.endsWith('.edu') ||
-          value.endsWith('.ca') ||
-          value.endsWith('indianatech.net') ||
-          value.endsWith('mymdc.net') ||
-          value.endsWith('@colorstack.org')
-        );
-      }, 'Use a supported school email such as .edu.tr, .edu or .ca.'),
+    email: Email,
     goals: z.string().trim().min(1),
     graduationMonth: z.coerce.number().min(1).max(12),
     otherDemographics: z

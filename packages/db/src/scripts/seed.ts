@@ -3,6 +3,7 @@ import { sql, type Transaction } from 'kysely';
 import { z } from 'zod';
 
 import { switches } from '../migrations/20261219000000_optional_features';
+import { up as addIcebreakerPrompts } from '../migrations/20261221000003_icebreaker_prompts';
 import { db } from '../shared/db';
 import { DATABASE_URL, ENVIRONMENT, IS_PRODUCTION } from '../shared/env';
 import { type DB } from '../shared/types';
@@ -29,6 +30,7 @@ async function main() {
     await db.transaction().execute(async (trx) => {
       await truncate(trx);
       await seed(trx);
+      await addIcebreakerPrompts(trx);
       await trx
         .insertInto('featureFlags')
         .values(

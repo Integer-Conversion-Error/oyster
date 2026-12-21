@@ -457,10 +457,7 @@ type AnswerMemberProfileQuestionInput = {
 
 const MEMBER_PROFILE_SYSTEM_PROMPT = dedent`
   <context>
-    ColorStack is a community of Computer Science college students who are
-    aspiring software engineers (and product managers/designers). We're a
-    community of 10,000+ members across 100+ universities. We are a virtual
-    community that uses Slack as our main communication/connection tool.
+    TurkStack connects people in tech across Türkiye and the Turkish diaspora at every career stage.
   </context>
 
   <output_format>
@@ -913,10 +910,7 @@ async function getAnswerFromSlackHistory(
 
   const systemPrompt = dedent`
     <context>
-      ColorStack is a community of Computer Science college students who are
-      aspiring software engineers (and product managers/designers). We're a
-      community of 10,000+ members across 100+ universities. We are a virtual
-      community that uses Slack as our main communication/connection tool.
+      TurkStack connects people in tech across Türkiye and the Turkish diaspora at every career stage.
     </context>
 
     <problem>

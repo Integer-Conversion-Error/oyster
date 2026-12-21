@@ -5,10 +5,8 @@ import { type EmailTemplateData } from '../src/types';
 
 export function ApplicationAcceptedEmail({
   firstName,
-  externalResources,
   slack,
 }: EmailTemplateData<'application-accepted'> & {
-  externalResources?: boolean;
   slack?: boolean;
 }) {
   return (
@@ -78,56 +76,6 @@ export function ApplicationAcceptedEmail({
               </li>
             </ul>
           </li>
-
-          {externalResources && (
-            <>
-              <li>
-                <Email.Text>
-                  <Email.Link
-                    href="https://calendly.com/colorstack-onboarding-ambassador/onboarding"
-                    fontWeight="bold"
-                  >
-                    Book your family onboarding session
-                  </Email.Link>{' '}
-                  to learn more about our programming & offerings, how to be an
-                  engaged family member, and meet other new members! 📅
-                </Email.Text>
-              </li>
-
-              <li>
-                <Email.Text fontWeight="700">
-                  Get involved with a local ColorStack chapter.
-                </Email.Text>
-
-                <ul>
-                  <li>
-                    <Email.Text marginBottom="8px" marginTop="8px">
-                      ColorStack has chapters at campuses across the US and
-                      Canada!
-                    </Email.Text>
-                  </li>
-                  <li>
-                    <Email.Text marginBottom="8px" marginTop="8px">
-                      Find out if there is a chapter on your campus{' '}
-                      <Email.Link
-                        href="https://colorstack.notion.site/colorstack-chapters-list"
-                        fontWeight="bold"
-                      >
-                        here
-                      </Email.Link>
-                      .
-                    </Email.Text>
-                  </li>
-                  <li>
-                    <Email.Text marginBottom="8px" marginTop="8px">
-                      If you are a leader interested in starting a chapter,
-                      learn how to get started in your onboarding session.
-                    </Email.Text>
-                  </li>
-                </ul>
-              </li>
-            </>
-          )}
         </ol>
 
         <Email.Text>

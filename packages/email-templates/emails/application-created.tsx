@@ -5,8 +5,7 @@ import { type EmailTemplateData } from '../src/types';
 
 export function ApplicationCreatedEmail({
   firstName,
-  externalResources,
-}: EmailTemplateData<'application-created'> & { externalResources?: boolean }) {
+}: EmailTemplateData<'application-created'>) {
   return (
     <Email.Template>
       <Email.Preview>
@@ -20,24 +19,6 @@ export function ApplicationCreatedEmail({
           Thank you so much for applying to join the TurkStack family. We've
           received your application and will provide you with an update soon.
         </Email.Text>
-
-        {externalResources && (
-          <Email.Text>
-            In the meantime, be sure to follow us on{' '}
-            <Email.Link href="https://www.instagram.com/colorstackorg">
-              Instagram
-            </Email.Link>
-            ,{' '}
-            <Email.Link href="https://twitter.com/colorstackorg">
-              Twitter
-            </Email.Link>
-            , and{' '}
-            <Email.Link href="https://www.linkedin.com/company/colorstack">
-              LinkedIn
-            </Email.Link>
-            !
-          </Email.Text>
-        )}
 
         <Email.Signature />
       </Email.Main>

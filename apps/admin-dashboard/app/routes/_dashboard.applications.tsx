@@ -186,10 +186,16 @@ function ApplicationsTable() {
           .with('bad_linkedin', () => 'Incorrect or suspicious LinkedIn')
           .with('email_already_used', () => 'Email already used')
           .with('email_bounced', () => 'Email bounced')
-          .with('ineligible_major', () => 'Not the right major')
-          .with('is_international', () => 'Not enrolled in US or Canada')
+          .with('ineligible_major', () => 'Legacy academic criterion (major)')
+          .with(
+            'is_international',
+            () => 'Legacy enrollment location criterion'
+          )
           .with('linkedin_already_used', () => 'LinkedIn already used')
-          .with('not_undergraduate', () => 'Not an undergrad student')
+          .with(
+            'not_undergraduate',
+            () => 'Legacy academic criterion (degree level)'
+          )
           .with('other', () => 'Other')
           .otherwise(() => '-');
       },

@@ -985,7 +985,11 @@ export async function submitResume({
           : 'Spring';
 
       const graduationYear =
-        education?.endDate?.getFullYear() || parseInt(member.graduationYear);
+        education.endDate?.getFullYear() || Number(member.graduationYear);
+      if (!graduationYear)
+        throw new Error(
+          'Add an end date to this education or enter your education manually.'
+        );
 
       return {
         educationLevel,

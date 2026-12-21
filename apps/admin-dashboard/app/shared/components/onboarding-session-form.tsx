@@ -27,7 +27,7 @@ export function OnboardingSessionAttendeesField({ error, name }: FieldProps) {
 
   return (
     <Field
-      description="Please select any other students who attended this onboarding session."
+      description="Please select any other members who attended this onboarding session."
       error={error}
       label="Attendees"
       labelFor={name}

@@ -3,12 +3,15 @@ export function formatHeadline({
   headline,
   school,
 }: {
-  graduationYear: string | number;
+  graduationYear: string | number | null;
   headline: string | null;
   school: string | null | undefined;
 }) {
   return (
-    headline || `Student at ${school} '${graduationYear.toString().slice(2)}`
+    headline ||
+    (school && graduationYear
+      ? `${school} ’${String(graduationYear).slice(-2)}`
+      : school || 'TurkStack member')
   );
 }
 
