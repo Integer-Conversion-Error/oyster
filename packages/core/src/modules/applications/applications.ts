@@ -292,7 +292,7 @@ export async function acceptApplication(
             graduationMonth: application.graduationMonth,
             graduationYear: application.graduationYear.toString(),
             lastName: application.lastName,
-            linkedInUrl: application.linkedInUrl,
+            linkedInUrl: application.linkedInUrl ?? undefined,
             major: application.major,
             otherDemographics,
             otherMajor: application.otherMajor,
@@ -370,9 +370,9 @@ export async function acceptApplication(
       to: application.email,
     });
 
-    job('student.linkedin.sync', {
-      memberIds: [studentId],
-    });
+    if (application.linkedInUrl) {
+      job('student.linkedin.sync', { memberIds: [studentId] });
+    }
 
     if (application.referralId && !existingStudent) {
       const referral = await db
@@ -428,10 +428,11 @@ export async function apply(input: ApplyInput) {
     let referralId: string | undefined;
 
     if (input.referralId) {
-      const referral = await db
+      const referral = await trx
         .updateTable('referrals')
         .set({ status: ReferralStatus.APPLIED })
         .where('id', '=', input.referralId)
+        .where(sql`lower(email)`, '=', input.email)
         .where('status', '=', ReferralStatus.SENT)
         .returning(['id'])
         .executeTakeFirst();
@@ -796,10 +797,12 @@ async function shouldReject(
     return [false];
   }
 
-  const memberWithSameLinkedIn = await db
-    .selectFrom('students')
-    .where('linkedInUrl', 'ilike', application.linkedInUrl)
-    .executeTakeFirst();
+  const memberWithSameLinkedIn =
+    application.linkedInUrl &&
+    (await db
+      .selectFrom('students')
+      .where('linkedInUrl', 'ilike', application.linkedInUrl)
+      .executeTakeFirst());
 
   if (memberWithSameLinkedIn) {
     return [true, 'linkedin_already_used'];
