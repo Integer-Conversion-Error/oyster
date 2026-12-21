@@ -1,5 +1,5 @@
 import dayjs from 'dayjs';
-import { Camera, Menu, Plus, RefreshCw, Trash2, Upload } from 'react-feather';
+import { Camera, Edit, Plus, RefreshCw, Trash2, Upload } from 'react-feather';
 import {
   generatePath,
   Link,
@@ -13,9 +13,9 @@ import { listEvents } from '@oyster/core/events';
 import { useFeatures } from '@oyster/core/feature-flags/ui';
 import { type Event, EventType } from '@oyster/types';
 import {
+  Button,
   Dashboard,
   Dropdown,
-  IconButton,
   Pagination,
   Pill,
   type SerializeFrom,
@@ -42,9 +42,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 
   const { events: _events, totalEvents } = await listEvents(searchParams, [
-    'events.description',
     'events.endTime',
     'events.id',
+    'events.isPublic',
     'events.name',
     'events.startTime',
     'events.type',
@@ -72,6 +72,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         ...event,
         attendees: formatter.format(Number(attendees)),
         date: dayjs(startTime).tz(timezone).format('MM/DD/YY'),
+        ended: endTime <= new Date(),
         endTime: dayjs(endTime).tz(timezone).format('h:mm A'),
         registrations: formatter.format(Number(registrations)),
         startTime: dayjs(startTime).tz(timezone).format('h:mm A'),
@@ -86,6 +87,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
 }
 
 export default function EventsPage() {
+  const flags = useFeatures();
+
   return (
     <>
       <Dashboard.Title>Events</Dashboard.Title>
@@ -94,7 +97,18 @@ export default function EventsPage() {
         <Dashboard.SearchForm placeholder="Search by name..." />
 
         <div className="ml-auto flex items-center gap-2">
-          <EventsMenuDropdown />
+          {flags.airmeet && (
+            <Button.Slot variant="secondary">
+              <Link to={Route['/events/sync-airmeet-event']}>
+                <RefreshCw size={16} /> Sync Airmeet Event
+              </Link>
+            </Button.Slot>
+          )}
+          <Button.Slot>
+            <Link to={Route['/events/create']}>
+              <Plus size={16} /> Create Event
+            </Link>
+          </Button.Slot>
         </div>
       </Dashboard.Subheader>
 
@@ -102,40 +116,6 @@ export default function EventsPage() {
       <EventsPagination />
       <Outlet />
     </>
-  );
-}
-
-function EventsMenuDropdown() {
-  const flags = useFeatures();
-
-  return (
-    <Dropdown.Root>
-      <Dropdown.Trigger>
-        <IconButton
-          backgroundColor="gray-100"
-          backgroundColorOnHover="gray-200"
-          icon={<Menu />}
-          shape="square"
-        />
-      </Dropdown.Trigger>
-
-      <Dropdown>
-        <Dropdown.List>
-          <Dropdown.Item>
-            <Link to={Route['/events/create']}>
-              <Plus /> Create Event
-            </Link>
-          </Dropdown.Item>
-          {flags.airmeet && (
-            <Dropdown.Item>
-              <Link to={Route['/events/sync-airmeet-event']}>
-                <RefreshCw /> Sync Airmeet Event
-              </Link>
-            </Dropdown.Item>
-          )}
-        </Dropdown.List>
-      </Dropdown>
-    </Dropdown.Root>
   );
 }
 
@@ -148,7 +128,27 @@ function EventsTable() {
     {
       displayName: 'Event',
       size: '400',
-      render: (event) => event.name,
+      render: (event) => (
+        <Link
+          className="hover:underline"
+          to={generatePath(Route['/events/:id/edit'], { id: event.id })}
+        >
+          {event.name}
+        </Link>
+      ),
+    },
+    {
+      displayName: 'Public website',
+      size: '160',
+      render: (event) => {
+        if (event.ended) return 'Ended';
+
+        return event.isPublic ? (
+          <Pill color="lime-100">Listed</Pill>
+        ) : (
+          'Unlisted'
+        );
+      },
     },
     {
       displayName: '# of Registrations',
@@ -215,6 +215,14 @@ function EventDropdown({ id, type }: EventInView) {
     <Dropdown.Root>
       <Table.Dropdown>
         <Dropdown.List>
+          <Dropdown.Item>
+            <Link
+              preventScrollReset
+              to={generatePath(Route['/events/:id/edit'], { id })}
+            >
+              <Edit /> Edit Event
+            </Link>
+          </Dropdown.Item>
           {type === EventType.IRL && (
             <Dropdown.Item>
               <Link
