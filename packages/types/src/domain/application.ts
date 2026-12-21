@@ -23,7 +23,6 @@ export const Application = Student.pick({
   graduationYear: true,
   id: true,
   lastName: true,
-  linkedInUrl: true,
   major: true,
   otherMajor: true,
   otherSchool: true,
@@ -36,6 +35,7 @@ export const Application = Student.pick({
     email: Email,
     goals: z.string().trim().min(1),
     graduationMonth: z.coerce.number().min(1).max(12),
+    linkedInUrl: Student.shape.linkedInUrl.nullable(),
     otherDemographics: z
       .union([z.nativeEnum(Demographic), z.nativeEnum(OtherDemographic)])
       .array()
