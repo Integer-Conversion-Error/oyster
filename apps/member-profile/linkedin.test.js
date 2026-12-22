@@ -15,14 +15,25 @@ test('LinkedIn signup handles verified identities, cancellations and mismatched 
   );
   expect(flow.referral).toBe('invite');
   expect(new URL(url).searchParams.get('redirect_uri')).toBe(callback);
-  const run = (params = { state: flow.state, code: 'mock' }) =>
-    finishFlow(new URLSearchParams(params), flow, 'client', 'local', callback);
+  expect(new URL(url).searchParams.has('nonce')).toBe(false);
+  const run = (params = { state: flow.state, code: 'mock' }, session = flow) =>
+    finishFlow(
+      new URLSearchParams(params),
+      session,
+      'client',
+      'local',
+      callback
+    );
   await expect(run({ state: 'wrong', code: 'mock' })).rejects.toThrow();
   await expect(run({ state: flow.state, code: '' })).rejects.toThrow();
+  await expect(
+    run(undefined, { ...flow, expires: Date.now() - 1 })
+  ).rejects.toThrow('Expired session');
   const { privateKey, publicKey } = await generateKeyPair('RS256');
   const key = await exportJWK(publicKey);
-  let subject = 'person',
-    nonce = flow.nonce;
+  let subject = 'person';
+  let nonce;
+  let issuedAt = Math.floor(Date.now() / 1000);
   const original = globalThis.fetch;
   try {
     globalThis.fetch = async (input) => {
@@ -35,7 +46,7 @@ test('LinkedIn signup handles verified identities, cancellations and mismatched 
           .setSubject('person')
           .setIssuer('https://www.linkedin.com/oauth')
           .setAudience('client')
-          .setIssuedAt()
+          .setIssuedAt(issuedAt)
           .setExpirationTime('5m')
           .sign(privateKey);
         return Response.json({ id_token: token, access_token: 'local' });
@@ -58,9 +69,33 @@ test('LinkedIn signup handles verified identities, cancellations and mismatched 
     );
     subject = 'different';
     await expect(run()).rejects.toThrow('profile mismatch');
+    subject = 'person';
+    issuedAt -= 720;
+    await expect(run()).rejects.toThrow();
+    issuedAt += 720;
+    await expect(
+      run(undefined, { ...flow, nonce: 'previous-request' })
+    ).rejects.toThrow('missing nonce');
     nonce = 'wrong';
     await expect(run()).rejects.toThrow('Invalid LinkedIn');
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test('both application paths keep referral and type inside the sign-in session', () => {
+  for (const type of ['student', 'professional']) {
+    const params = new URLSearchParams({ type, r: 'invite-123' });
+    const { flow, url } = beginFlow(
+      params,
+      'client',
+      'http://localhost:3000/auth/linkedin'
+    );
+    const query = new URL(url).searchParams;
+    expect(flow.type).toBe(type);
+    expect(flow.referral).toBe('invite-123');
+    expect(query.get('state')).toBe(flow.state);
+    expect(query.has('r')).toBe(false);
+    expect(query.has('type')).toBe(false);
   }
 });

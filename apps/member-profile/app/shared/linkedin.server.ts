@@ -6,9 +6,11 @@ const keys = createRemoteJWKSet(
   new URL('https://www.linkedin.com/oauth/openid/jwks')
 );
 
+export class LinkedInSignInError extends Error {}
+
 export const flowSchema = z.object({
   state: z.string().min(1),
-  nonce: z.string().min(1),
+  nonce: z.string().min(1).optional(),
   expires: z.number().refine((n) => n > Date.now()),
   type: z.enum(['student', 'professional']),
   referral: z.string().max(128).optional(),
@@ -19,11 +21,12 @@ export function beginFlow(
   clientId: string,
   callback: string
 ) {
+  // LinkedIn omits nonce from its ID tokens. Bind the code redirect to
+  // the signed session with state, and still validate older flows with nonce.
   const flow = flowSchema.parse({
     type: params.get('type'),
     referral: params.get('r') || undefined,
     state: randomBytes(32).toString('hex'),
-    nonce: randomBytes(32).toString('hex'),
     expires: Date.now() + 600000,
   });
   const url = new URL('https://www.linkedin.com/oauth/v2/authorization');
@@ -33,7 +36,6 @@ export function beginFlow(
     response_type: 'code',
     scope: 'openid profile email',
     state: flow.state,
-    nonce: flow.nonce,
   }).toString();
   return { flow, url: url.href };
 }
@@ -54,13 +56,10 @@ export async function finishFlow(
   callback: string
 ) {
   const code = params.get('code');
-  if (
-    !code ||
-    params.has('error') ||
-    params.get('state') !== flow.state ||
-    flow.expires <= Date.now()
-  )
-    throw Error('Sign-in expired or cancelled');
+  if (params.get('state') !== flow.state || flow.expires <= Date.now())
+    throw new LinkedInSignInError('Expired session or state mismatch');
+  if (!code || params.has('error'))
+    throw new LinkedInSignInError('Authorization did not return a code');
   const response = await fetch(
     'https://www.linkedin.com/oauth/v2/accessToken',
     {
@@ -76,7 +75,10 @@ export async function finishFlow(
       }),
     }
   );
-  if (!response.ok) throw Error('LinkedIn sign-in failed');
+  if (!response.ok)
+    throw new LinkedInSignInError(
+      `Token exchange failed (HTTP ${response.status})`
+    );
   const tokens = z
     .object({ id_token: z.string(), access_token: z.string() })
     .parse(await response.json());
@@ -85,16 +87,27 @@ export async function finishFlow(
     audience: clientId,
     algorithms: ['RS256'],
     requiredClaims: ['sub', 'exp', 'iat'],
+    maxTokenAge: '10m',
+    clockTolerance: 30,
   });
-  if (payload.nonce !== flow.nonce) throw Error('Invalid LinkedIn response');
+  if (payload.nonce !== flow.nonce)
+    throw new LinkedInSignInError(
+      payload.nonce === undefined
+        ? 'Invalid LinkedIn response (missing nonce)'
+        : 'Invalid LinkedIn response (nonce mismatch)'
+    );
   const info = await fetch('https://api.linkedin.com/v2/userinfo', {
     headers: { Authorization: 'Bearer ' + tokens.access_token },
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
   });
-  if (!info.ok) throw Error('LinkedIn profile unavailable');
+  if (!info.ok)
+    throw new LinkedInSignInError(
+      `Profile request failed (HTTP ${info.status})`
+    );
   const user = await info.json();
-  if (user.sub !== payload.sub) throw Error('LinkedIn profile mismatch');
+  if (user.sub !== payload.sub)
+    throw new LinkedInSignInError('LinkedIn profile mismatch');
   return identitySchema.parse({
     sub: user.sub,
     firstName: user.given_name,

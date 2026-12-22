@@ -1,7 +1,12 @@
 import { redirect, type LoaderFunctionArgs } from 'react-router';
 import { isFeatureFlagEnabled } from '@oyster/core/member-profile/server';
 import { ENV } from '@/shared/constants.server';
-import { beginFlow, finishFlow, flowSchema } from '@/shared/linkedin.server';
+import {
+  beginFlow,
+  finishFlow,
+  flowSchema,
+  LinkedInSignInError,
+} from '@/shared/linkedin.server';
 import { commitSession, getSession } from '@/shared/session.server';
 
 export async function loader({ request }: LoaderFunctionArgs) {
@@ -40,7 +45,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   }
   const result = flowSchema.safeParse(session.get('linkedinFlow'));
   session.unset('linkedinFlow');
-  if (!result.success) return send('/apply?linkedin=retry');
+  if (!result.success) {
+    console.warn('LinkedIn signup failed: missing or expired session');
+    return send('/apply?linkedin=retry');
+  }
   const flow = result.data;
   const next = new URLSearchParams({ type: flow.type });
   if (flow.referral) next.set('r', flow.referral);
@@ -49,7 +57,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
       'linkedinIdentity',
       await finishFlow(params, flow, clientId, secret, callback)
     );
-  } catch {
+  } catch (error) {
+    console.warn(
+      'LinkedIn signup failed:',
+      error instanceof LinkedInSignInError
+        ? error.message
+        : error instanceof Error
+          ? error.name
+          : 'Unknown error'
+    );
     session.unset('linkedinIdentity');
     next.set('linkedin', 'retry');
   }

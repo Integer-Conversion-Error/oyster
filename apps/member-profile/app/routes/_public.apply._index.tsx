@@ -189,11 +189,17 @@ function LinkedInAuthentication() {
     <div className="flex w-full flex-col items-center justify-center gap-4 rounded-xl border border-gray-100 p-8">
       <Text color="gray-500">
         {retry
-          ? 'LinkedIn sign-in was cancelled or expired. Please try again.'
+          ? 'LinkedIn sign-in did not finish. Please try again in the same browser.'
           : 'Sign in with LinkedIn to share your name and email for your application.'}
       </Text>
 
       <Login.LinkedInButton href={linkedInAuthUri} />
+      <Text>
+        Already a member?{' '}
+        <a className="underline" href={Route['/login']}>
+          Sign in to your account
+        </a>
+      </Text>
     </div>
   );
 }
