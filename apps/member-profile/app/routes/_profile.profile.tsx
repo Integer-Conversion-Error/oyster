@@ -1,3 +1,4 @@
+import { parseFormData } from '@mjackson/form-data-parser';
 import {
   BookOpen,
   Briefcase,
@@ -10,20 +11,90 @@ import {
   Zap,
 } from 'react-feather';
 import {
+  type ActionFunctionArgs,
+  data,
   generatePath,
   Link,
   type LoaderFunctionArgs,
   NavLink,
   Outlet,
+  useFetcher,
   useLoaderData,
 } from 'react-router';
 
-import { cx, Divider, ProfilePicture, Text } from '@oyster/ui';
+import {
+  removeProfilePicture,
+  saveProfilePicture,
+} from '@oyster/core/member-profile/server';
+import {
+  Button,
+  cx,
+  Divider,
+  MB_IN_BYTES,
+  ProfilePicture,
+  Text,
+} from '@oyster/ui';
 
 import { Route } from '@/shared/constants';
+import { ENV } from '@/shared/constants.server';
 import { getMember } from '@/shared/queries';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 import { formatHeadline, formatName } from '@/shared/utils/format.utils';
+
+export async function action({ request }: ActionFunctionArgs) {
+  const session = await ensureUserAuthenticated(request);
+  const memberId = user(session);
+
+  if (request.method !== 'POST') throw new Response(null, { status: 405 });
+
+  if (
+    request.headers.get('Origin') !== new URL(ENV.STUDENT_PROFILE_URL).origin
+  ) {
+    throw new Response(null, { status: 403 });
+  }
+
+  const invalid = () =>
+    data(
+      { error: 'Choose a valid JPEG, PNG, GIF or WebP image up to 5 MB.' },
+      { status: 400 }
+    );
+
+  if (!request.headers.get('Content-Type')?.startsWith('multipart/form-data;'))
+    return invalid();
+  let form: FormData;
+
+  try {
+    form = await parseFormData(request, {
+      maxFileSize: 5 * MB_IN_BYTES,
+      maxFiles: 1,
+    });
+  } catch {
+    return invalid();
+  }
+
+  const intent = form.get('intent');
+  const file = form.get('picture');
+
+  try {
+    if (intent === 'remove') {
+      await removeProfilePicture(memberId);
+    } else if (intent === 'upload' && file instanceof File) {
+      if (!(await saveProfilePicture(memberId, file))) return invalid();
+    } else {
+      return invalid();
+    }
+  } catch {
+    return data(
+      { error: 'Could not update your photo. Please try again.' },
+      { status: 503 }
+    );
+  }
+
+  return data({
+    error: '',
+    message: intent === 'remove' ? 'Photo removed.' : 'Photo saved.',
+  });
+}
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await ensureUserAuthenticated(request);
@@ -80,6 +151,8 @@ export default function ProfileLayout() {
 
 function ProfileHeader() {
   const { student } = useLoaderData<typeof loader>();
+  const photo = useFetcher<typeof action>();
+  const busy = photo.state !== 'idle';
 
   return (
     <header className="mb-12 flex items-start gap-4 lg:items-center">
@@ -91,9 +164,67 @@ function ProfileHeader() {
         />
       </Link>
 
-      <div>
+      <div className="min-w-0">
         <Text variant="2xl">{student.name}</Text>
         <Text color="gray-500">{student.headline}</Text>
+        <details className="mt-2 text-sm">
+          <summary className="cursor-pointer font-medium text-primary">
+            {student.profilePicture
+              ? 'Change profile photo'
+              : 'Add profile photo'}
+          </summary>
+          <p id="photo-help" className="my-2 text-gray-600">
+            Photos are public. Choose a JPEG, PNG, GIF or WebP up to 5 MB.
+          </p>
+          <div className="flex flex-wrap items-end gap-2">
+            <photo.Form
+              method="post"
+              encType="multipart/form-data"
+              action={Route['/profile']}
+              className="flex min-w-0 flex-wrap items-center gap-2"
+            >
+              <input type="hidden" name="intent" value="upload" />
+              <input
+                key={student.profilePicture}
+                type="file"
+                name="picture"
+                required
+                aria-label="Profile photo"
+                aria-describedby="photo-help"
+                className="max-w-full"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                disabled={busy}
+              />
+              <Button type="submit" size="sm" disabled={busy}>
+                Save photo
+              </Button>
+            </photo.Form>
+            {student.profilePicture && (
+              <photo.Form
+                method="post"
+                encType="multipart/form-data"
+                action={Route['/profile']}
+              >
+                <input type="hidden" name="intent" value="remove" />
+                <Button
+                  type="submit"
+                  size="sm"
+                  color="error"
+                  variant="secondary"
+                  disabled={busy}
+                >
+                  Remove photo
+                </Button>
+              </photo.Form>
+            )}
+          </div>
+          <p role="status" className="mt-2">
+            {busy
+              ? 'Updating photo…'
+              : photo.data?.error ||
+                (photo.data && 'message' in photo.data && photo.data.message)}
+          </p>
+        </details>
       </div>
     </header>
   );

@@ -30,4 +30,8 @@ export {
 } from './modules/members/use-cases/send-email-code';
 export { updateAllowEmailShare } from './modules/members/use-cases/update-allow-email-share';
 export { updateMember } from './modules/members/use-cases/update-member';
+export {
+  removeProfilePicture,
+  saveProfilePicture,
+} from './modules/members/use-cases/upload-profile-picture';
 export { countMessagesSent } from './modules/slack/queries/count-messages-sent';
