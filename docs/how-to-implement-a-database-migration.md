@@ -53,10 +53,15 @@ bun test ./packages/core/src/modules/applications/university.test.ts
 
 The first command creates disposable PostgreSQL 15 databases on loopback and
 supplies their URLs to the migration and type generation commands. It exercises
-a fresh install and both historical upgrade paths. The events branch already
-has public listings. The community branch has saved profiles and application
-verification but lacks public event flags. Both have members, profile image
-references, pending applications and events. The test compares stored values,
+a fresh install and both historical upgrade paths. The
+[historical ledgers](../packages/db/src/test/release-histories.ts) record the
+98 events and 102 community migration names before the merge. The verifier
+rejects a missing name before running migrations. Leave these snapshots
+unchanged when adding migrations so each new file runs against populated data.
+The events branch already has public listings. The community branch has saved
+profiles and application verification but lacks public event flags.
+Both have members, profile image references, pending applications and events.
+The test compares stored values,
 migration names and timestamps, event visibility and verification state,
 repeats the upgrade, then compares generated types across all three databases.
 It also checks the subscriber table when the newsletter migration is included.
