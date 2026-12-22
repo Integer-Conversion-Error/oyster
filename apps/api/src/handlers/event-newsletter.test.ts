@@ -59,6 +59,21 @@ describe('event newsletter', () => {
       );
     }
   });
+  test('enforces the byte limit even without a declared content length', async () => {
+    const oversized = request({ ...signup, padding: 'ü'.repeat(1050) });
+
+    oversized.headers.delete('content-length');
+    let calls = 0;
+    const response = await handleEventNewsletter(oversized, async () => {
+      calls++;
+
+      return 'requested';
+    });
+
+    expect(response.status).toBe(413);
+    expect(calls).toBe(0);
+  });
+
   test('reports stale links, throttling and delivery failures without exposing provider details', async () => {
     const expired = await handleEventNewsletter(
       request({ action: 'confirm', token: crypto.randomUUID() }),

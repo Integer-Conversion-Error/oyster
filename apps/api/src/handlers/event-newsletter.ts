@@ -5,6 +5,8 @@ import {
 
 import { BunResponse } from '../shared/bun-response';
 
+const maxBytes = 2048;
+
 export async function handleEventNewsletter(
   request: Request,
   update = updateNewsletter
@@ -37,11 +39,47 @@ export async function handleEventNewsletter(
   if (request.method !== 'POST') return reply(405, 'invalid');
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json')
     return reply(415, 'invalid');
-  if (Number(request.headers.get('content-length')) > 2048)
+  if (Number(request.headers.get('content-length')) > maxBytes)
     return reply(413, 'invalid');
-  const input = NewsletterRequest.safeParse(
-    await request.json().catch(() => null)
-  );
+  const reader = request.body?.getReader();
+
+  if (!reader) return reply(400, 'invalid');
+
+  // Chunked requests can arrive without Content-Length.
+  const buffer = new Uint8Array(maxBytes);
+  let offset = 0;
+  let body: unknown;
+
+  try {
+    for (
+      let chunk = await reader.read();
+      !chunk.done;
+      chunk = await reader.read()
+    ) {
+      const { value } = chunk;
+
+      if (value.byteLength > maxBytes - offset) {
+        await reader.cancel().catch(() => {});
+
+        return reply(413, 'invalid');
+      }
+
+      buffer.set(value, offset);
+      offset += value.byteLength;
+    }
+
+    body = JSON.parse(
+      new TextDecoder('utf-8', { fatal: true }).decode(
+        buffer.subarray(0, offset)
+      )
+    );
+  } catch {
+    return reply(400, 'invalid');
+  } finally {
+    reader.releaseLock();
+  }
+
+  const input = NewsletterRequest.safeParse(body);
 
   if (!input.success) return reply(400, 'invalid');
 

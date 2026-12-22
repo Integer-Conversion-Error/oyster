@@ -9,12 +9,33 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { captureData, seedUpgrade, verifyUpgrade } from './release-fixtures';
+import { histories } from '../test/release-histories';
 import { createDatabaseConnection } from '../use-cases/create-database-connection';
 
 const docker = (...args: string[]) =>
   execFileSync('docker', args, { encoding: 'utf8' }).trim();
 
 async function main() {
+  const provider = new FileMigrationProvider({
+    fs,
+    path,
+    migrationFolder: path.join(import.meta.dir, '../migrations'),
+  });
+  const all = await provider.getMigrations();
+  const candidateNames = Object.keys(all).sort();
+
+  // A renamed or missing historical file makes a populated database
+  // unupgradable even if the same schema can be built from scratch.
+  for (const [history, names] of Object.entries(histories)) {
+    const missing = names.filter((name) => !candidateNames.includes(name));
+
+    assert.equal(
+      missing.length,
+      0,
+      history + ' ledger missing: ' + missing.join(', ')
+    );
+  }
+
   const password = randomUUID();
   const container = docker(
     'run',
@@ -26,11 +47,6 @@ async function main() {
     'POSTGRES_PASSWORD=' + password,
     'postgres:15-alpine'
   );
-  const provider = new FileMigrationProvider({
-    fs,
-    path,
-    migrationFolder: path.join(import.meta.dir, '../migrations'),
-  });
 
   try {
     const port = Number(docker('port', container, '5432/tcp').split(':').pop());
@@ -56,15 +72,11 @@ async function main() {
       await Bun.sleep(500);
     }
 
-    const all = await provider.getMigrations();
     let expectedTypes: string | undefined;
-    const events = '20261221000000_public_events';
     const newsletter = '20261223000000_event_newsletter';
     const hasNewsletter = !!all[newsletter];
 
-    assert.ok(all[events]);
-
-    for (const history of ['fresh', 'events', 'community']) {
+    for (const history of ['fresh', 'events', 'community'] as const) {
       docker('exec', container, 'createdb', '-U', 'postgres', history);
       const url =
         'postgres://postgres:' +
@@ -92,13 +104,7 @@ async function main() {
 
         if (history !== 'fresh') {
           const baseline = Object.fromEntries(
-            Object.entries(all).filter(
-              ([name]) =>
-                name < '20261221' ||
-                (history === 'events'
-                  ? name === events
-                  : name.startsWith('20261221') && name !== events)
-            )
+            histories[history].map((name) => [name, all[name]!])
           );
           const initial = new Migrator({
             db,
@@ -109,6 +115,10 @@ async function main() {
           const { error } = await initial.migrateToLatest();
 
           if (error) throw error;
+          assert.deepEqual(
+            (await ledger()).map((row) => row.name),
+            histories[history]
+          );
           await seedUpgrade(db, community);
         }
 
@@ -121,7 +131,7 @@ async function main() {
 
         assert.deepEqual(
           first.map((row) => row.name),
-          Object.keys(all).sort()
+          candidateNames
         );
 
         for (const record of prior) {

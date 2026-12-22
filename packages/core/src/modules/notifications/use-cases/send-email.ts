@@ -76,7 +76,7 @@ async function sendEmailWithNodemailer(input: EmailTemplate) {
     to: input.to,
   });
 
-  console.log(`[${input.name}]: Email sent to "${input.to}"! 📫`);
+  console.log(`[${input.name}] Email sent.`);
 }
 
 async function getHtml(

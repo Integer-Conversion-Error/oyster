@@ -10,6 +10,7 @@ const assets = 'https://assets.example.org';
 const objects = new Map();
 let failPut = false;
 let failDelete;
+let afterPut;
 mock.module('../../../packages/core/src/infrastructure/s3', () => ({
   R2_PUBLIC_BUCKET_NAME: 'public-fixture',
   R2_PUBLIC_BUCKET_URL: assets,
@@ -19,6 +20,7 @@ mock.module('../../../packages/core/src/infrastructure/s3', () => ({
     assert.equal(contentType, 'image/png');
     if (failPut) throw new Error('Unavailable');
     objects.set(assets + '/' + key, content);
+    await afterPut?.();
   },
   deleteObject: async ({ bucket, key }) => {
     assert.equal(bucket, 'public-fixture');
@@ -118,12 +120,13 @@ try {
           }),
         })
       ).student.profilePicture;
-    async function post(file, cookie = one, source = origin) {
+    async function post(file, cookie = one, source = origin, customize) {
       const body = new FormData();
       body.set('intent', file ? 'upload' : 'remove');
       body.set('memberId', 'two');
       body.set('key', 'private-file');
       if (file) body.set('picture', file);
+      customize?.(body);
       const response = await action({
         request: new Request(origin + '/profile', {
           method: 'POST',
@@ -146,6 +149,17 @@ try {
     assert.deepEqual(objects.get(first), png);
     assert.equal(await view(two), null);
     assert.equal(
+      await post(photo, one, origin, (body) => body.append('intent', 'remove')),
+      400
+    );
+    assert.equal(
+      await post(photo, one, origin, (body) => {
+        body.set('a', 'X'.repeat(3 * 1024 * 1024));
+        body.set('b', 'Y'.repeat(3 * 1024 * 1024));
+      }),
+      400
+    );
+    assert.equal(
       await post(new File(['invalid'], 'fake.png', { type: 'image/png' })),
       400
     );
@@ -166,6 +180,38 @@ try {
     failDelete = undefined;
     assert.equal(await view(), first);
     assert.deepEqual([...objects.keys()], [first]);
+    // A deferred database error happens at COMMIT, after the UPDATE passed.
+    // The prior file must still exist if the database rejects that commit.
+    const sql = (statement) =>
+      docker(
+        'exec',
+        id,
+        'psql',
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-U',
+        'postgres',
+        '-c',
+        statement
+      );
+    sql(`
+      create function reject_commit() returns trigger language plpgsql as $$
+      begin raise exception 'fixture commit rejected'; end $$;
+      create constraint trigger reject_change after update on students
+      deferrable initially deferred for each row execute function reject_commit();
+    `);
+    assert.equal(await post(photo), 503);
+    assert.equal(await post(null), 503);
+    assert.equal(await view(), first);
+    assert.deepEqual([...objects.keys()], [first]);
+    sql('drop trigger reject_change on students');
+    afterPut = () =>
+      sql("update students set status='inactive' where id='one'");
+    assert.equal(await post(photo), 503);
+    afterPut = undefined;
+    sql("update students set status='active' where id='one'");
+    assert.equal(await view(), first);
+    assert.deepEqual([...objects.keys()], [first]);
     assert.equal(await post(photo), 200);
     const second = await view();
     assert.notEqual(second, first);
@@ -173,6 +219,39 @@ try {
     assert.equal(await post(null), 200);
     assert.equal(await view(), null);
     assert.equal(objects.size, 0);
+    // Existing social importers share the same write path. Simulate an
+    // oversized stream with no length header and verify early cancellation.
+    const fetch = globalThis.fetch;
+    try {
+      let cancelled = false;
+      let remaining = 10;
+      const stream = new ReadableStream({
+        pull(controller) {
+          if (remaining-- > 0) controller.enqueue(new Uint8Array(1024 * 1024));
+          else controller.close();
+        },
+        cancel() {
+          cancelled = true;
+        },
+      });
+      const input = {
+        memberId: 'one',
+        pictureUrl: 'https://example.org/photo',
+      };
+      globalThis.fetch = async () =>
+        new Response(stream, { headers: { 'Content-Type': 'image/png' } });
+      await storage.uploadProfilePicture(input);
+      assert.equal(cancelled, true);
+      assert.equal(objects.size, 0);
+      globalThis.fetch = async () =>
+        new Response(png, { headers: { 'Content-Type': 'image/png' } });
+      await storage.uploadProfilePicture(input);
+      assert.deepEqual(objects.get(await view()), png);
+      assert.equal(await post(null), 200);
+      assert.equal(objects.size, 0);
+    } finally {
+      globalThis.fetch = fetch;
+    }
     console.log(
       'Profile photo access, upload, view, validation, failure recovery, replacement and removal passed.'
     );

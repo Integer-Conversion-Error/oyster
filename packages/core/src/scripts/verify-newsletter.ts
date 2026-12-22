@@ -111,9 +111,36 @@ async function verify() {
         'unsubscribed'
       );
       assert.equal((await addresses()).length, 0);
+      // A real opt-out invalidates the old links. A fresh signup must send
+      // even when it falls in the first subscription's cooldown.
+      await subscribe();
+      assert.equal(inbox.length, 1);
+      const renewed = inbox.pop()!;
+      const nextToken = renewed.split('#confirm=')[1]?.split('"')[0];
+
+      assert.ok(nextToken && nextToken !== confirm.token);
+      await updateNewsletter(
+        { action: 'unsubscribe', token: token('unsubscribe') },
+        origin
+      );
+      await subscribe();
+      assert.equal(inbox.length, 0);
+      assert.equal(
+        await updateNewsletter({ action: 'confirm', token: nextToken }, origin),
+        'confirmed'
+      );
+      assert.deepEqual(await addresses(), [{ email }]);
+      const unsubscribe = renewed.split('#unsubscribe=')[1]?.split('"')[0];
+
+      assert.ok(unsubscribe);
+      await updateNewsletter(
+        { action: 'unsubscribe', token: unsubscribe },
+        origin
+      );
+      assert.equal((await addresses()).length, 0);
       console.log(
         language +
-          ' duplicate signup, confirmation, replay and unsubscribe passed'
+          ' duplicate signup, confirmation, replay, unsubscribe and resubscribe passed'
       );
     }
   } finally {

@@ -132,7 +132,14 @@ async function enqueue(name: string, data: unknown, options?: JobsOptions) {
   const queueName = job.name.split('.')[0];
   const queue = getQueue(queueName);
 
-  await queue.add(job.name, job.data, options);
+  // Mail jobs contain one-time codes, private addresses and confirmation URLs.
+  // Keep pending work but never archive the payload after a terminal result.
+  const settings =
+    job.name === 'notification.email.send'
+      ? { ...options, removeOnComplete: true, removeOnFail: true }
+      : options;
+
+  await queue.add(job.name, job.data, settings);
 }
 
 /**

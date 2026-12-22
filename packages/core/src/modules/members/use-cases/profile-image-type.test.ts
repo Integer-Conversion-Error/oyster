@@ -23,3 +23,23 @@ test('blocks empty, mislabeled and active content before storage', () => {
     profileImageType(Buffer.from('<html>unavailable</html>'), 'image/png')
   ).toBeNull();
 });
+
+test('rejects raster containers missing image data', () => {
+  const noData = Buffer.from(png);
+
+  noData.write('tEXt', noData.indexOf('IDAT'));
+  expect(profileImageType(noData, 'image/png')).toBeNull();
+  const jpeg = Buffer.concat([
+    Buffer.from('ffd8ff', 'hex'),
+    Buffer.alloc(25),
+    Buffer.from('ffd9', 'hex'),
+  ]);
+
+  expect(profileImageType(jpeg, 'image/jpeg')).toBeNull();
+  const gif = Buffer.from('474946383961010001000000000000000000003b', 'hex');
+
+  expect(profileImageType(gif, 'image/gif')).toBeNull();
+  const webp = Buffer.from('524946460c000000574542505650384c00000000', 'hex');
+
+  expect(profileImageType(webp, 'image/webp')).toBeNull();
+});

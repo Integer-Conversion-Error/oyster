@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 
 import { readMailConfig } from './mail-config';
+import * as sentry from './sentry';
 import { deliverEmail, hasEmailBounced } from './transactional-email';
 
 const sender = 'hello@example.org';
@@ -132,4 +133,55 @@ test('a failed Resend delivery does not replay on explicit Postmark rollback', a
 
   expect(target).toBe('https://api.postmarkapp.com/email');
   expect(JSON.parse(String(init?.body)).Subject).toBe('Fresh message');
+});
+
+test('Postmark rollback keeps response bodies, addresses and request errors out of reports', async () => {
+  const reports = spyOn(sentry, 'reportException').mockImplementation(() => {});
+  const privateData = 'qa@example.org /confirm-application?token=private';
+  const rollback = readMailConfig({
+    EMAIL_PROVIDER: 'postmark',
+    POSTMARK_FROM_EMAIL: sender,
+    POSTMARK_API_TOKEN: 'fake',
+  });
+
+  process.env.EMAIL_PROVIDER = 'postmark';
+
+  try {
+    mockFetch
+      .mockResolvedValueOnce(
+        Response.json({ message: privateData }, { status: 503 })
+      )
+      .mockResolvedValueOnce(Response.json({ message: privateData }))
+      .mockImplementationOnce(async () => {
+        throw new Error(privateData);
+      })
+      .mockImplementationOnce(async () => {
+        throw new Error(privateData);
+      });
+
+    for (let i = 0; i < 3; i++) {
+      expect(await hasEmailBounced(message.to)).toBeNull();
+    }
+
+    await expect(deliverEmail(message, rollback)).rejects.toThrow(
+      'Email delivery failed'
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+
+    for (const [, init] of mockFetch.mock.calls) {
+      expect(init?.redirect).toBe('error');
+      expect(init?.signal).toBeDefined();
+    }
+
+    expect(reports.mock.calls.length).toBeGreaterThanOrEqual(3);
+
+    for (const [error, context] of reports.mock.calls) {
+      const log = String(error) + JSON.stringify(context);
+
+      expect(log).not.toContain(privateData);
+      expect(log).not.toContain(message.to);
+    }
+  } finally {
+    reports.mockRestore();
+  }
 });

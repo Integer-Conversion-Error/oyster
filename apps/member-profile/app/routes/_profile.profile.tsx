@@ -59,12 +59,32 @@ export async function action({ request }: ActionFunctionArgs) {
       { status: 400 }
     );
 
-  if (!request.headers.get('Content-Type')?.startsWith('multipart/form-data;'))
+  if (
+    !request.body ||
+    !request.headers.get('Content-Type')?.startsWith('multipart/form-data;')
+  )
     return invalid();
   let form: FormData;
 
   try {
-    form = await parseFormData(request, {
+    // The parser's file limit is per part. Bound the whole request as well,
+    // including form fields on streaming requests without a Content-Length.
+    let remaining = 5 * MB_IN_BYTES + 64 * 1024;
+    const body = request.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, controller) {
+          remaining -= chunk.byteLength;
+          if (remaining < 0) throw new RangeError('Photo form too large');
+          controller.enqueue(chunk);
+        },
+      })
+    );
+    const bounded = new Request(request, {
+      body,
+      duplex: 'half',
+    } as RequestInit);
+
+    form = await parseFormData(bounded, {
       maxFileSize: 5 * MB_IN_BYTES,
       maxFiles: 1,
     });
@@ -74,6 +94,12 @@ export async function action({ request }: ActionFunctionArgs) {
 
   const intent = form.get('intent');
   const file = form.get('picture');
+
+  if (
+    form.getAll('intent').length !== 1 ||
+    (intent === 'remove' && file !== null)
+  )
+    return invalid();
 
   try {
     if (intent === 'remove') {
