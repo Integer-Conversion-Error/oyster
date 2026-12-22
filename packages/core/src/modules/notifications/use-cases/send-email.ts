@@ -39,12 +39,20 @@ export async function sendEmail(input: EmailTemplate) {
 }
 
 async function sendProductionEmail(input: EmailTemplate) {
-  await deliverEmail({
+  await deliverEmail(await renderProductionEmail(input));
+}
+
+// The pilot uses the production renderer without needing a live feature database.
+export async function renderProductionEmail(
+  input: EmailTemplate,
+  loadFeatures = getFeatures
+) {
+  return {
     attachments: await getAttachments(input),
-    html: await getHtml(input),
+    html: await getHtml(input, loadFeatures),
     subject: getSubject(input),
     to: input.to,
-  });
+  };
 }
 
 async function sendEmailWithNodemailer(input: EmailTemplate) {
@@ -71,15 +79,17 @@ async function sendEmailWithNodemailer(input: EmailTemplate) {
   console.log(`[${input.name}]: Email sent to "${input.to}"! 📫`);
 }
 
-async function getHtml(input: EmailTemplate): Promise<string> {
+async function getHtml(
+  input: EmailTemplate,
+  loadFeatures = getFeatures
+): Promise<string> {
   const flags = [
     'application-accepted',
-    'application-created',
     'student-attended-onboarding',
     'student-removed',
     'primary-email-changed',
   ].includes(input.name)
-    ? await getFeatures()
+    ? await loadFeatures()
     : undefined;
   const element = match(input)
     .with({ name: 'application-accepted' }, ({ data }) => {
@@ -90,10 +100,7 @@ async function getHtml(input: EmailTemplate): Promise<string> {
       });
     })
     .with({ name: 'application-created' }, ({ data }) => {
-      return ApplicationCreatedEmail({
-        ...data,
-        externalResources: flags?.external_resources,
-      });
+      return ApplicationCreatedEmail(data);
     })
     .with({ name: 'application-rejected' }, ({ data }) => {
       return ApplicationRejectedEmail(data);

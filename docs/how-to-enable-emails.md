@@ -20,6 +20,40 @@ Recreate all three services after changing settings. Verify delivery to a test
 mailbox before opening signups. To roll back, restore the previous settings
 and recreate the services. There is no automatic retry via another provider.
 
+## Controlled delivery check
+
+From the Oyster repository root, run the following in a dedicated Bun process.
+
+```sh
+bun packages/core/src/scripts/verify-mail.ts
+bun test ./packages/core/src/infrastructure/transactional-email.test.ts ./packages/core/src/infrastructure/job-failure.test.ts
+```
+
+The default pilot renders five messages through the production renderer with
+simulated delivery. It uses dummy codes, inactive links under `.invalid` and
+disabled feature flags. It never submits an application or signs anyone in.
+
+To run on the API image without installing files, build the pilot locally.
+
+```sh
+bun build packages/core/src/scripts/verify-mail.ts --target=bun --outfile=node_modules/.cache/kan9-pilot.js
+```
+
+Pipe the bundle over standard input into a dedicated `bun -` process and
+verify five simulated sends. For an authorized live check, set `MAIL_PILOT_TO`
+to one controlled inbox and pipe the same bundle into `bun - --deliver` on the
+API image. The live pilot requires Resend with sender `hello@turkstack.org`.
+It uses that process's existing credentials.
+
+Search the inbox for the printed run marker. Check the sender and exactly one
+copy of each numbered message, covering login, application confirmation, a
+replacement link, acceptance and rejection. The confirmation links should
+differ. Do not click them. A provider acknowledgement alone cannot confirm
+receipt. Stop on failure and reconcile the inbox before starting another run.
+The transport tests cover failed delivery and an explicit Postmark switch
+using simulated requests. Never retry a possibly delivered email through the
+other provider.
+
 ## Local development
 
 By the end of this guide, you should be able to send emails in our applications
