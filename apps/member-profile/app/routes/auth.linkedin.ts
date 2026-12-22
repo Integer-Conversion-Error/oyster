@@ -1,16 +1,20 @@
-import { redirect, type LoaderFunctionArgs } from 'react-router';
+import { type LoaderFunctionArgs, redirect } from 'react-router';
+
 import { isFeatureFlagEnabled } from '@oyster/core/member-profile/server';
+
 import { ENV } from '@/shared/constants.server';
 import {
   beginFlow,
   finishFlow,
   flowSchema,
   LinkedInSignInError,
+  retryApplication,
 } from '@/shared/linkedin.server';
 import { commitSession, getSession } from '@/shared/session.server';
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { LINKEDIN_CLIENT_ID: clientId, LINKEDIN_CLIENT_SECRET: secret } = ENV;
+
   if (
     !clientId ||
     !secret ||
@@ -28,6 +32,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
         'Referrer-Policy': 'no-referrer',
       },
     });
+
   if (
     params.get('start') === '1' &&
     !params.has('code') &&
@@ -39,19 +44,30 @@ export async function loader({ request }: LoaderFunctionArgs) {
     )
       return redirect('/apply');
     const { flow, url } = beginFlow(params, clientId, callback);
+
     session.unset('linkedinIdentity');
     session.set('linkedinFlow', flow);
+
     return send(url);
   }
-  const result = flowSchema.safeParse(session.get('linkedinFlow'));
+
+  const savedFlow = session.get('linkedinFlow');
+  const result = flowSchema.safeParse(savedFlow);
+
   session.unset('linkedinFlow');
+
   if (!result.success) {
     console.warn('LinkedIn signup failed: missing or expired session');
-    return send('/apply?linkedin=retry');
+    session.unset('linkedinIdentity');
+
+    return send(retryApplication(savedFlow));
   }
+
   const flow = result.data;
   const next = new URLSearchParams({ type: flow.type });
+
   if (flow.referral) next.set('r', flow.referral);
+
   try {
     session.set(
       'linkedinIdentity',
@@ -67,7 +83,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
           : 'Unknown error'
     );
     session.unset('linkedinIdentity');
-    next.set('linkedin', 'retry');
+
+    return send(retryApplication(flow));
   }
+
   return send('/apply?' + next);
 }

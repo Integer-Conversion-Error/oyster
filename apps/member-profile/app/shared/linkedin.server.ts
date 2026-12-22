@@ -1,5 +1,5 @@
-import { randomBytes } from 'node:crypto';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 
 const keys = createRemoteJWKSet(
@@ -16,6 +16,22 @@ export const flowSchema = z.object({
   referral: z.string().max(128).optional(),
 });
 
+// A timed-out flow may still tell us which form to reopen. Never use these
+// fields to authorize a callback or copy them from the callback query.
+const retrySchema = flowSchema.pick({ type: true, referral: true });
+
+export function retryApplication(sessionFlow: unknown) {
+  const result = retrySchema.safeParse(sessionFlow);
+  const next = new URLSearchParams({ linkedin: 'retry' });
+
+  if (result.success) {
+    next.set('type', result.data.type);
+    if (result.data.referral) next.set('r', result.data.referral);
+  }
+
+  return '/apply?' + next;
+}
+
 export function beginFlow(
   params: URLSearchParams,
   clientId: string,
@@ -30,6 +46,7 @@ export function beginFlow(
     expires: Date.now() + 600000,
   });
   const url = new URL('https://www.linkedin.com/oauth/v2/authorization');
+
   url.search = new URLSearchParams({
     client_id: clientId,
     redirect_uri: callback,
@@ -37,6 +54,7 @@ export function beginFlow(
     scope: 'openid profile email',
     state: flow.state,
   }).toString();
+
   return { flow, url: url.href };
 }
 
@@ -56,6 +74,7 @@ export async function finishFlow(
   callback: string
 ) {
   const code = params.get('code');
+
   if (params.get('state') !== flow.state || flow.expires <= Date.now())
     throw new LinkedInSignInError('Expired session or state mismatch');
   if (!code || params.has('error'))
@@ -75,6 +94,7 @@ export async function finishFlow(
       }),
     }
   );
+
   if (!response.ok)
     throw new LinkedInSignInError(
       `Token exchange failed (HTTP ${response.status})`
@@ -90,6 +110,7 @@ export async function finishFlow(
     maxTokenAge: '10m',
     clockTolerance: 30,
   });
+
   if (payload.nonce !== flow.nonce)
     throw new LinkedInSignInError(
       payload.nonce === undefined
@@ -101,13 +122,16 @@ export async function finishFlow(
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
   });
+
   if (!info.ok)
     throw new LinkedInSignInError(
       `Profile request failed (HTTP ${info.status})`
     );
   const user = await info.json();
+
   if (user.sub !== payload.sub)
     throw new LinkedInSignInError('LinkedIn profile mismatch');
+
   return identitySchema.parse({
     sub: user.sub,
     firstName: user.given_name,
