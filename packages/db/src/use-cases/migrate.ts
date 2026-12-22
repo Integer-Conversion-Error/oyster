@@ -38,6 +38,7 @@ export async function migrate(options: MigrateOptions = defaultOptions) {
 
   const migrator = new Migrator({
     db,
+    allowUnorderedMigrations: true,
     provider: new FileMigrationProvider({
       fs,
       path,
