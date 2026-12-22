@@ -1,4 +1,5 @@
 import { db } from '@oyster/db';
+import { MemberStatus } from '@oyster/types';
 import { id } from '@oyster/utils';
 
 import {
@@ -20,17 +21,52 @@ export async function uploadProfilePicture({
   memberId,
   pictureUrl,
 }: UploadProfilePictureInput) {
-  const response = await fetch(pictureUrl);
+  const member = await db
+    .selectFrom('students')
+    .select('id')
+    .where('id', '=', memberId)
+    .where('status', '=', MemberStatus.ACTIVE)
+    .executeTakeFirst();
+
+  if (!member) return;
+  const response = await fetch(pictureUrl, {
+    signal: AbortSignal.timeout(15000),
+  });
 
   if (!response.ok) {
     return;
   }
 
-  return saveProfilePicture(memberId, await response.blob());
+  if (!response.body) return;
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+
+    if (done) break;
+    size += value.byteLength;
+
+    if (size > MAX_BYTES) {
+      await reader.cancel();
+
+      return;
+    }
+
+    chunks.push(value);
+  }
+
+  return saveProfilePicture(
+    memberId,
+    new Blob(chunks, { type: response.headers.get('content-type') || '' })
+  );
 }
 
+const MAX_BYTES = 5 * 1024 * 1024;
+
 export async function saveProfilePicture(memberId: string, file: Blob) {
-  if (!file.size || file.size > 5 * 1024 * 1024) return;
+  if (!file.size || file.size > MAX_BYTES) return;
   const buffer = Buffer.from(await file.arrayBuffer());
   const contentType = profileImageType(buffer, file.type);
 
@@ -53,7 +89,15 @@ export async function saveProfilePicture(memberId: string, file: Blob) {
   try {
     await replacePicture(memberId, picture);
   } catch (error) {
-    await deleteObject({ bucket, key });
+    // An interrupted commit or failed compensation can leave the NEW key
+    // referenced. Never delete a potentially current profile picture.
+    const current = await db
+      .selectFrom('students')
+      .select('profilePictureKey')
+      .where('id', '=', memberId)
+      .executeTakeFirst();
+
+    if (current?.profilePictureKey !== key) await deleteObject({ bucket, key });
     throw error;
   }
 
@@ -87,13 +131,14 @@ async function replacePicture(
     profilePictureKey: string | null;
   }
 ) {
-  // Serialize replacements for one member. An upload failure leaves the
-  // current row and object alone, and a failed delete rolls the update back.
-  await db.transaction().execute(async (trx) => {
-    const { profilePictureKey: key } = await trx
+  // Keep the old object until the database confirms the new reference.
+  // Membership can change while the upload is in progress.
+  const previous = await db.transaction().execute(async (trx) => {
+    const current = await trx
       .selectFrom('students')
-      .select('profilePictureKey')
+      .select(['profilePicture', 'profilePictureKey'])
       .where('id', '=', memberId)
+      .where('status', '=', MemberStatus.ACTIVE)
       .forUpdate()
       .executeTakeFirstOrThrow();
 
@@ -103,8 +148,26 @@ async function replacePicture(
       .where('id', '=', memberId)
       .execute();
 
-    if (key && /^members\/[\w-]+(?:\.\w+)?$/.test(key)) {
-      await deleteObject({ bucket: publicBucket(), key });
-    }
+    return current;
   });
+  const key = previous.profilePictureKey;
+
+  if (!key || !/^members\/[\w-]+(?:\.\w+)?$/.test(key)) return;
+
+  try {
+    await deleteObject({ bucket: publicBucket(), key });
+  } catch (error) {
+    // Restore only our change, never overwrite a later successful upload.
+    await db
+      .updateTable('students')
+      .set(previous)
+      .where('id', '=', memberId)
+      .where(
+        'profilePictureKey',
+        next.profilePictureKey ? '=' : 'is',
+        next.profilePictureKey
+      )
+      .execute();
+    throw error;
+  }
 }
