@@ -14,29 +14,61 @@ type UploadProfilePictureInput = {
   pictureUrl: string;
 };
 
-/**
- * Uploads a profile picture to S3 and updates the member's profile picture in
- * the database. It first fetches the picture from the URL (either coming
- * from LinkedIn or Slack) and effecitvielly "copies" the contents to S3.
- *
- * @param input - The input for the upload profile picture use case.
- * @returns The updated member's profile picture.
- */
+// Only used by server-side LinkedIn and Slack imports. The member action
+// accepts a file, never a client-supplied URL, object key or bucket.
 export async function uploadProfilePicture({
   memberId,
   pictureUrl,
 }: UploadProfilePictureInput) {
-  const member = await db
-    .selectFrom('students')
-    .select(['profilePicture', 'profilePictureKey'])
-    .where('id', '=', memberId)
-    .executeTakeFirst();
+  const response = await fetch(pictureUrl);
 
-  if (!member) {
+  if (!response.ok) {
     return;
   }
 
-  // An empty bucket would make the storage client fall back to private files.
+  return saveProfilePicture(memberId, await response.blob());
+}
+
+export async function saveProfilePicture(memberId: string, file: Blob) {
+  if (!file.size || file.size > 5 * 1024 * 1024) return;
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const contentType = profileImageType(buffer, file.type);
+
+  if (!contentType) return;
+
+  const bucket = publicBucket();
+  const key = `members/${id()}.${contentType.slice('image/'.length)}`;
+  const picture = {
+    profilePicture: `${R2_PUBLIC_BUCKET_URL.replace(/\/$/, '')}/${key}`,
+    profilePictureKey: key,
+  };
+
+  await putObject({
+    bucket,
+    content: buffer,
+    contentType,
+    key,
+  });
+
+  try {
+    await replacePicture(memberId, picture);
+  } catch (error) {
+    await deleteObject({ bucket, key });
+    throw error;
+  }
+
+  return picture;
+}
+
+export function removeProfilePicture(memberId: string) {
+  return replacePicture(memberId, {
+    profilePicture: null,
+    profilePictureKey: null,
+  });
+}
+
+function publicBucket() {
+  // The storage client falls back to the private bucket for an empty name.
   if (
     !R2_PUBLIC_BUCKET_NAME ||
     !R2_PUBLIC_BUCKET_URL ||
@@ -45,49 +77,34 @@ export async function uploadProfilePicture({
     throw new Error('A separate public profile image bucket is required.');
   }
 
-  const response = await fetch(pictureUrl);
+  return R2_PUBLIC_BUCKET_NAME;
+}
 
-  if (!response.ok) {
-    return;
+async function replacePicture(
+  memberId: string,
+  next: {
+    profilePicture: string | null;
+    profilePictureKey: string | null;
   }
+) {
+  // Serialize replacements for one member. An upload failure leaves the
+  // current row and object alone, and a failed delete rolls the update back.
+  await db.transaction().execute(async (trx) => {
+    const { profilePictureKey: key } = await trx
+      .selectFrom('students')
+      .select('profilePictureKey')
+      .where('id', '=', memberId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
 
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
+    await trx
+      .updateTable('students')
+      .set(next)
+      .where('id', '=', memberId)
+      .execute();
 
-  const contentType = profileImageType(
-    buffer,
-    response.headers.get('content-type')
-  );
-
-  if (!contentType) return;
-
-  const key = `members/${id()}.${contentType.slice('image/'.length)}`;
-
-  await putObject({
-    bucket: R2_PUBLIC_BUCKET_NAME,
-    content: buffer,
-    contentType,
-    key,
+    if (key && /^members\/[\w-]+(?:\.\w+)?$/.test(key)) {
+      await deleteObject({ bucket: publicBucket(), key });
+    }
   });
-
-  await db
-    .updateTable('students')
-    .set({
-      profilePicture: `${R2_PUBLIC_BUCKET_URL}/${key}`,
-      profilePictureKey: key,
-    })
-    .where('id', '=', memberId)
-    .execute();
-
-  if (member.profilePictureKey) {
-    await deleteObject({
-      bucket: R2_PUBLIC_BUCKET_NAME,
-      key: member.profilePictureKey,
-    });
-  }
-
-  return {
-    profilePicture: `${R2_PUBLIC_BUCKET_URL}/${key}`,
-    profilePictureKey: key,
-  };
 }

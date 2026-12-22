@@ -15,6 +15,7 @@ test('blocks empty, mislabeled and active content before storage', () => {
   expect(profileImageType(Buffer.alloc(0), 'image/png')).toBeNull();
   expect(profileImageType(png, 'image/jpeg')).toBeNull();
   expect(profileImageType(png, null)).toBeNull();
+  expect(profileImageType(png.subarray(0, -5), 'image/png')).toBeNull();
   expect(
     profileImageType(Buffer.from('<svg onload="test()"/>'), 'image/svg+xml')
   ).toBeNull();
