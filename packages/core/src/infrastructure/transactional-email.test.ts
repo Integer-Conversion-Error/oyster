@@ -110,3 +110,26 @@ test('Postmark remains available with existing settings and invalid selections f
     'https://api.postmarkapp.com/email'
   );
 });
+
+test('a failed Resend delivery does not replay on explicit Postmark rollback', async () => {
+  mockFetch
+    .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ ErrorCode: 0 }));
+  await expect(deliverEmail(message, resend)).rejects.toThrow(
+    'Email delivery failed'
+  );
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+
+  const rollback = readMailConfig({
+    EMAIL_PROVIDER: 'postmark',
+    POSTMARK_FROM_EMAIL: sender,
+    POSTMARK_API_TOKEN: 'fake',
+  });
+
+  await deliverEmail({ ...message, subject: 'Fresh message' }, rollback);
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+  const [target, init] = mockFetch.mock.calls[1]!;
+
+  expect(target).toBe('https://api.postmarkapp.com/email');
+  expect(JSON.parse(String(init?.body)).Subject).toBe('Fresh message');
+});
