@@ -8,10 +8,12 @@ import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { captureData, seedUpgrade, verifyUpgrade } from './release-fixtures';
 import { createDatabaseConnection } from '../use-cases/create-database-connection';
 
 const docker = (...args: string[]) =>
   execFileSync('docker', args, { encoding: 'utf8' }).trim();
+
 async function main() {
   const password = randomUUID();
   const container = docker(
@@ -33,6 +35,11 @@ async function main() {
   try {
     const port = Number(docker('port', container, '5432/tcp').split(':').pop());
 
+    assert.ok(
+      Number.isInteger(port) && port > 0,
+      'No disposable PostgreSQL port'
+    );
+
     for (let i = 0; i < 60; i++) {
       if (
         docker(
@@ -44,12 +51,16 @@ async function main() {
         ).includes('accepting connections')
       )
         break;
+      if (i === 59)
+        throw new Error('Disposable PostgreSQL did not become ready');
       await Bun.sleep(500);
     }
 
     const all = await provider.getMigrations();
     let expectedTypes: string | undefined;
     const events = '20261221000000_public_events';
+    const newsletter = '20261223000000_event_newsletter';
+    const hasNewsletter = !!all[newsletter];
 
     assert.ok(all[events]);
 
@@ -71,6 +82,14 @@ async function main() {
         );
 
       try {
+        const community = history === 'community';
+        const ledger = async () =>
+          db
+            .selectFrom('kyselyMigrations')
+            .selectAll()
+            .orderBy('name')
+            .execute();
+
         if (history !== 'fresh') {
           const baseline = Object.fromEntries(
             Object.entries(all).filter(
@@ -90,19 +109,53 @@ async function main() {
           const { error } = await initial.migrateToLatest();
 
           if (error) throw error;
-          await sql`insert into icebreaker_prompts (id, text)
-          values ('release_check', 'Preserve this prompt')`.execute(db);
+          await seedUpgrade(db, community);
+        }
+
+        const prior = history === 'fresh' ? [] : await ledger();
+        const assertPreserved =
+          history === 'fresh' ? null : await captureData(db, community);
+
+        run();
+        const first = await ledger();
+
+        assert.deepEqual(
+          first.map((row) => row.name),
+          Object.keys(all).sort()
+        );
+
+        for (const record of prior) {
+          assert.deepEqual(
+            first.find((row) => row.name === record.name),
+            record
+          );
+        }
+
+        if (assertPreserved) {
+          await assertPreserved();
+          await verifyUpgrade(db, community);
+        }
+
+        if (hasNewsletter) {
+          await sql`insert into event_newsletter (email, language, unsubscribe_token)
+            values ('reader@example.org', 'tr', ${randomUUID()})`.execute(db);
         }
 
         run();
-        const ledger = async () =>
-          (await sql`select * from kysely_migrations order by name`.execute(db))
-            .rows;
-        const first = await ledger();
-
-        assert.equal(first.length, Object.keys(all).length);
-        run();
         assert.deepEqual(await ledger(), first);
+
+        if (assertPreserved) {
+          await assertPreserved();
+          await verifyUpgrade(db, community);
+        }
+
+        if (hasNewsletter) {
+          const result = await sql`select email from event_newsletter
+            where language='tr' and confirmed_at is null`.execute(db);
+
+          assert.deepEqual(result.rows, [{ email: 'reader@example.org' }]);
+        }
+
         const types = path.join(
           tmpdir(),
           'turkstack-' + randomUUID() + '.d.ts'
@@ -125,6 +178,7 @@ async function main() {
           assert.match(generated, /emailVerifiedAt:/);
           assert.match(generated, /savedProfiles:/);
           assert.match(generated, /isPublic:/);
+          if (hasNewsletter) assert.match(generated, /eventNewsletter:/);
           expectedTypes ??= generated;
           assert.ok(
             generated === expectedTypes,
@@ -142,16 +196,18 @@ async function main() {
           db
         );
 
-        if (history !== 'fresh') {
-          const row =
-            await sql`select id from icebreaker_prompts where id='release_check' and text='Preserve this prompt'`.execute(
-              db
-            );
+        const prompts = await sql`select id from icebreaker_prompts
+          where id like 'ts_icebreaker_%' and deleted_at is null`.execute(db);
 
-          assert.equal(row.rows.length, 1);
-        }
-
-        console.log(history + ' verified with ' + first.length + ' migrations');
+        assert.equal(prompts.rows.length, 25);
+        console.log(
+          history +
+            ' verified ' +
+            prior.length +
+            ' -> ' +
+            first.length +
+            ' migrations, repeat run and regenerated types'
+        );
       } finally {
         await db.destroy();
       }
