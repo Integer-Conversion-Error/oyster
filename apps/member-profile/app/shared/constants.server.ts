@@ -21,6 +21,7 @@ const BaseEnvironmentConfig = z.object({
   GOOGLE_CLIENT_SECRET: EnvironmentVariable.optional(),
   GOOGLE_MAPS_API_KEY: EnvironmentVariable.optional(),
   JWT_SECRET: EnvironmentVariable,
+  LINKEDIN_CLIENT_SECRET: EnvironmentVariable.optional(),
   LINKEDIN_CLIENT_ID: EnvironmentVariable.optional(),
   MIXPANEL_TOKEN: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),

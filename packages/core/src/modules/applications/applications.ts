@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from 'node:crypto';
 import dayjs from 'dayjs';
 import { type SelectExpression, sql } from 'kysely';
 import { match } from 'ts-pattern';
@@ -24,6 +25,8 @@ import {
 } from '@/modules/applications/applications.types';
 import { ReferralStatus } from '@/modules/referrals/referrals.types';
 import { STUDENT_PROFILE_URL } from '@/shared/env';
+
+import { hasUniversityPriority, isAcademicApplicant } from './university';
 
 // Queries
 
@@ -99,6 +102,7 @@ export async function getApplication<
 }
 
 type ApplicationsSearchParams = {
+  applicantType?: 'student' | 'professional' | 'all';
   limit: number;
   page: number;
   search?: string;
@@ -107,6 +111,7 @@ type ApplicationsSearchParams = {
 };
 
 export async function listApplications({
+  applicantType,
   limit,
   page,
   search,
@@ -115,6 +120,9 @@ export async function listApplications({
 }: ApplicationsSearchParams) {
   const query = db
     .selectFrom('applications')
+    .$if(!!applicantType && applicantType !== 'all', (qb) =>
+      qb.where('applications.applicantType', '=', applicantType!)
+    )
     .$if(!!search, (qb) => {
       if (!search) {
         return qb;
@@ -156,11 +164,32 @@ export async function listApplications({
 
   const orderDirection = status === 'pending' ? 'asc' : 'desc';
 
+  const priorityIds =
+    status === 'pending'
+      ? (
+          await query
+            .select([
+              'id',
+              'applicantType',
+              'position',
+              'email',
+              'emailVerifiedAt',
+            ])
+            .where('emailVerifiedAt', 'is not', null)
+            .execute()
+        )
+          .filter(hasUniversityPriority)
+          .map(({ id }) => id)
+      : [];
+
   const [rows, { count }] = await Promise.all([
     query
       .leftJoin('schools', 'schools.id', 'applications.schoolId')
       .leftJoin('admins', 'admins.id', 'applications.reviewedById')
       .select([
+        'applications.applicantType',
+        'applications.emailVerifiedAt',
+        'applications.studentPath',
         'applications.autoReviewJobStatus',
         'applications.createdAt',
         'applications.email',
@@ -177,7 +206,14 @@ export async function listApplications({
             .as('school');
         },
       ])
+      .$if(priorityIds.length > 0, (qb) =>
+        qb.orderBy(
+          sql`applications.email_verified_at is not null and applications.id = any(${priorityIds}::text[])`,
+          'desc'
+        )
+      )
       .orderBy('applications.createdAt', orderDirection)
+      .orderBy('applications.id', 'asc')
       .limit(limit)
       .offset((page - 1) * limit)
       .execute(),
@@ -190,6 +226,10 @@ export async function listApplications({
   const applications = rows.map((row) => {
     return {
       ...row,
+      universityPriority:
+        status === 'pending' &&
+        priorityIds.includes(row.id) &&
+        !!row.emailVerifiedAt,
       createdAt: dayjs(row.createdAt).tz(timezone).format('MM/DD/YY @ h:mm A'),
     };
   });
@@ -211,6 +251,8 @@ export async function acceptApplication(
       .selectFrom('applications')
       .select([
         'applications.createdAt',
+        'applications.applicantType',
+        'applications.emailVerifiedAt',
         'applications.educationLevel',
         'applications.email',
         'applications.firstName',
@@ -231,6 +273,8 @@ export async function acceptApplication(
       .where('id', '=', applicationId)
       .executeTakeFirstOrThrow();
 
+    if (application.applicantType === 'student' && !application.emailVerifiedAt)
+      throw new Error('Student email confirmation required.');
     let studentId = '';
     let existingStudent = false;
 
@@ -243,7 +287,10 @@ export async function acceptApplication(
           status: ApplicationStatus.ACCEPTED,
         })
         .where('id', '=', applicationId)
-        .execute();
+        .where('email', '=', application.email)
+        .where('status', '!=', ApplicationStatus.ACCEPTED)
+        .returning('id')
+        .executeTakeFirstOrThrow();
 
       if (application.referralId) {
         await trx
@@ -423,12 +470,15 @@ export async function acceptApplication(
  */
 export async function apply(input: ApplyInput) {
   const applicationId = id();
+  const confirmation = isAcademicApplicant(input)
+    ? makeConfirmation(applicationId)
+    : null;
 
   await db.transaction().execute(async (trx) => {
     let referralId: string | undefined;
 
     if (input.referralId) {
-      const referral = await db
+      const referral = await trx
         .updateTable('referrals')
         .set({ status: ReferralStatus.APPLIED })
         .where('id', '=', input.referralId)
@@ -442,6 +492,12 @@ export async function apply(input: ApplyInput) {
     await trx
       .insertInto('applications')
       .values({
+        applicantType: input.applicantType,
+        studentPath: input.studentPath,
+        position: input.position,
+        organization: input.organization,
+        evidenceUrl: input.evidenceUrl,
+        ...confirmation?.fields,
         autoReviewJobStatus: AutoReviewJobStatus.QUEUED,
         contribution: input.contribution,
         educationLevel: input.educationLevel,
@@ -467,7 +523,7 @@ export async function apply(input: ApplyInput) {
   });
 
   job('notification.email.send', {
-    data: { firstName: input.firstName },
+    data: { firstName: input.firstName, confirmationUrl: confirmation?.url },
     name: 'application-created',
     to: input.email,
   });
@@ -517,6 +573,71 @@ export async function rejectApplication(
   });
 }
 
+function hashToken(token: string) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function makeConfirmation(applicationId: string) {
+  const token = randomBytes(32).toString('hex');
+  const url = new URL('/confirm-application', STUDENT_PROFILE_URL);
+  url.searchParams.set('id', applicationId);
+  url.searchParams.set('token', token);
+  return {
+    url: url.href,
+    fields: {
+      confirmationHash: hashToken(token),
+      confirmationExpiresAt: dayjs().add(7, 'day').toDate(),
+      emailVerifiedAt: null,
+    },
+  };
+}
+
+export async function confirmApplicationEmail(
+  applicationId: string,
+  token: string
+) {
+  const confirmed = await db
+    .updateTable('applications')
+    .set({
+      emailVerifiedAt: new Date(),
+      confirmationHash: null,
+      confirmationExpiresAt: null,
+    })
+    .where('id', '=', applicationId)
+    .where('applicantType', 'in', ['student', 'professional'])
+    .where('status', '!=', ApplicationStatus.ACCEPTED)
+    .where('confirmationHash', '=', hashToken(token))
+    .where('confirmationExpiresAt', '>', new Date())
+    .returning('id')
+    .executeTakeFirst();
+  return !!confirmed;
+}
+
+export async function resendApplicationConfirmation(applicationId: string) {
+  const applicant = await db
+    .selectFrom('applications')
+    .select(['applicantType', 'position'])
+    .where('id', '=', applicationId)
+    .executeTakeFirstOrThrow();
+  if (!isAcademicApplicant(applicant))
+    throw new Error('Email confirmation unavailable.');
+  const confirmation = makeConfirmation(applicationId);
+  const row = await db
+    .updateTable('applications')
+    .set(confirmation.fields)
+    .where('id', '=', applicationId)
+    .where('applicantType', 'in', ['student', 'professional'])
+    .where('emailVerifiedAt', 'is', null)
+    .where('status', '!=', ApplicationStatus.ACCEPTED)
+    .returning(['email', 'firstName'])
+    .executeTakeFirstOrThrow();
+  job('notification.email.send', {
+    data: { firstName: row.firstName, confirmationUrl: confirmation.url },
+    name: 'application-created',
+    to: row.email,
+  });
+}
+
 export async function updateEmailApplication({
   email,
   id,
@@ -533,11 +654,19 @@ export async function updateEmailApplication({
     );
   }
 
-  await db
+  const row = await db
     .updateTable('applications')
-    .set({ email })
+    .set({
+      email,
+      emailVerifiedAt: null,
+      confirmationHash: null,
+      confirmationExpiresAt: null,
+    })
     .where('id', '=', id)
-    .execute();
+    .where('status', '!=', ApplicationStatus.ACCEPTED)
+    .returning(['applicantType', 'position'])
+    .executeTakeFirstOrThrow();
+  if (isAcademicApplicant(row)) await resendApplicationConfirmation(id);
 }
 
 // Helpers
@@ -797,3 +926,5 @@ async function shouldReject(
 
   return [false];
 }
+
+export { universityForDomain, isAcademicApplicant } from './university';

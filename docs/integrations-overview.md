@@ -82,15 +82,19 @@ location field, event locations, etc.), cached in Redis for 30-90 days.
 
 **Code:** `packages/core/src/modules/authentication/services/google-oauth.service.ts`
 
-### LinkedIn (OAuth)
+### LinkedIn signup
 
-**Powers:** "Sign in / apply with LinkedIn" on the public application form, as
-an alternative to email/Google.
+Enable Sign In with LinkedIn using OpenID Connect for the LinkedIn developer app.
+Register the exact member callback URL for each environment, for example
+http://localhost:3000/auth/linkedin and https://app.turkstack.org/auth/linkedin.
+Configure STUDENT_PROFILE_URL, LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET
+in the member service environment (.env.member for Compose). Restart the member service.
+Keep secrets out of version control. The family_application switch controls access.
+The login shares identity information only. Apify imports are separate.
 
-**Code:** `packages/core/src/modules/authentication/services/linkedin-oauth.service.ts`,
-callback handled in `apps/api/src/handlers/oauth.ts`. If credentials are
-missing, `getLinkedInAuthUri` returns `null` and the "Login with LinkedIn"
-button is hidden.
+Student email domains are checked against the local Hipo directory snapshot in
+packages/core/src/modules/applications. The license file records the source revision.
+Unrecognized addresses require manual review. Confirming an inbox does not establish enrollment.
 
 ### Mailchimp
 

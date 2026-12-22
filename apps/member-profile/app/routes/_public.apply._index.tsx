@@ -7,13 +7,19 @@ import {
   type MetaFunction,
   redirect,
   useActionData,
+  useFetcher,
   useLoaderData,
 } from 'react-router';
 import { z } from 'zod';
 
 import { apply } from '@oyster/core/applications';
-import { Application, ApplyInput } from '@oyster/core/applications/ui';
-import { getLinkedInAuthUri } from '@oyster/core/member-profile/server';
+import { ApplicantType } from '@oyster/core/applications/types';
+import {
+  Application,
+  ApplicationFields,
+  ApplyInput,
+} from '@oyster/core/applications/ui';
+import { isFeatureFlagEnabled } from '@oyster/core/member-profile/server';
 import { buildMeta } from '@oyster/core/react-router';
 import { getReferral } from '@oyster/core/referrals';
 import {
@@ -26,9 +32,11 @@ import {
   Login,
   Text,
   type TextProps,
-  validateForm,
+  Input,
 } from '@oyster/ui';
-import { getCookie } from '@oyster/utils';
+import { ENV } from '@/shared/constants.server';
+import { identitySchema } from '@/shared/linkedin.server';
+import type { loader as universityLoader } from './university-domain';
 
 import { Route } from '@/shared/constants';
 import { commitSession, getSession } from '@/shared/session.server';
@@ -46,6 +54,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   // The referral ID is passed as a query parameter, and it must be present
   // when the user submits the form in order to be processed correctly.
+  const type = ApplicantType.safeParse(searchParams.get('type')).data;
   const referralId = searchParams.get('r');
 
   const referral = referralId
@@ -55,66 +64,38 @@ export async function loader({ request }: LoaderFunctionArgs) {
       })
     : undefined;
 
-  const linkedInInfo = getAuthenticatedLinkedInInfo(request);
-
-  if (!linkedInInfo) {
-    const linkedInAuthUri = getLinkedInAuthUri({
-      // We want to redirect back to the same page that we're currently on
-      // so that we can proceed with the application process.
-      clientRedirectUrl: request.url,
-    });
-
-    return {
-      email: referral?.email,
-      isLinkedInAuthenticated: false,
-      linkedInAuthUri,
-    };
-  }
-
+  const session = await getSession(request);
+  const identity = identitySchema.safeParse(
+    session.get('linkedinIdentity')
+  ).data;
+  const query = new URLSearchParams({ start: '1', type: type ?? '' });
+  if (referralId) query.set('r', referralId);
   return {
-    email: ApplyInput.shape.email.safeParse(linkedInInfo.email).data,
-    isLinkedInAuthenticated: true,
+    type,
+    email:
+      referral?.email ??
+      (type === 'professional' ? identity?.email : undefined),
+    isLinkedInAuthenticated: !!identity,
+    linkedInAuthUri:
+      ENV.LINKEDIN_CLIENT_ID && ENV.LINKEDIN_CLIENT_SECRET
+        ? '/auth/linkedin?' + query
+        : null,
+    retry: searchParams.has('linkedin'),
   };
 }
 
-const AuthenticatedLinkedInToken = z.object({
-  email: z.string().email(),
-  firstName: z.string().trim().min(1),
-  lastName: z.string().trim().min(1),
-});
-
-function getAuthenticatedLinkedInInfo(request: Request) {
-  const cookie = request.headers.get('Cookie');
-
-  if (!cookie) {
-    return null;
-  }
-
-  const oauthInfo = getCookie(cookie, 'oauth_info');
-
-  if (!oauthInfo) {
-    return null;
-  }
-
-  let json: JSON;
-
-  try {
-    json = JSON.parse(decodeURIComponent(oauthInfo));
-  } catch {
-    return null;
-  }
-
-  const result = AuthenticatedLinkedInToken.safeParse(json);
-
-  if (!result.success) {
-    return null;
-  }
-
-  return result.data;
-}
-
 export async function action({ request }: ActionFunctionArgs) {
-  const linkedInInfo = getAuthenticatedLinkedInInfo(request);
+  if (!(await isFeatureFlagEnabled('family_application')))
+    throw new Response('Applications are closed.', { status: 403 });
+  const applicantType = ApplicantType.safeParse(
+    new URL(request.url).searchParams.get('type')
+  );
+  if (!applicantType.success)
+    throw new Response('Choose Student or Professional.', { status: 400 });
+  const session = await getSession(request);
+  const linkedInInfo = identitySchema.safeParse(
+    session.get('linkedinIdentity')
+  ).data;
 
   if (!linkedInInfo) {
     return data(
@@ -123,7 +104,6 @@ export async function action({ request }: ActionFunctionArgs) {
     );
   }
 
-  const session = await getSession(request);
   const form = await request.formData();
 
   const { searchParams } = new URL(request.url);
@@ -139,24 +119,28 @@ export async function action({ request }: ActionFunctionArgs) {
   form.set('firstName', linkedInInfo.firstName);
   form.set('lastName', linkedInInfo.lastName);
 
-  const result = await validateForm(
-    {
-      ...Object.fromEntries(form),
-      otherDemographics: form.getAll('otherDemographics'),
-    },
-    ApplyInput
-  );
-
-  if (!result.ok) {
+  const result = ApplyInput.safeParse({
+    ...Object.fromEntries(form),
+    applicantType: applicantType.data,
+    otherDemographics: form.getAll('otherDemographics'),
+  });
+  if (!result.success) {
+    const errors: Partial<
+      Record<keyof z.input<typeof ApplicationFields>, string>
+    > = {};
+    for (const issue of result.error.issues) {
+      const key = issue.path[0] as keyof typeof errors;
+      errors[key] ??= issue.message;
+    }
     return data(
-      { error: 'Please fix the issues above.', errors: result.errors } as const,
+      { error: 'Please fix the issues above.', errors },
       { status: 400 }
     );
   }
-
   try {
     await apply(result.data);
 
+    session.unset('linkedinIdentity');
     session.flash('email', result.data.email);
 
     return redirect(Route['/apply/thank-you'], {
@@ -169,7 +153,7 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 }
 
-const keys = ApplyInput.keyof().enum;
+const keys = ApplicationFields.keyof().enum;
 
 export default function ApplicationPage() {
   const { isLinkedInAuthenticated } = useLoaderData<typeof loader>();
@@ -193,16 +177,20 @@ export default function ApplicationPage() {
 }
 
 function LinkedInAuthentication() {
-  const { linkedInAuthUri } = useLoaderData<typeof loader>();
+  const { linkedInAuthUri, retry } = useLoaderData<typeof loader>();
 
   if (!linkedInAuthUri) {
-    return null;
+    return (
+      <Text>LinkedIn sign-in is unavailable. Please try again later.</Text>
+    );
   }
 
   return (
     <div className="flex w-full flex-col items-center justify-center gap-4 rounded-xl border border-gray-100 p-8">
       <Text color="gray-500">
-        To proceed, please log into your LinkedIn account.
+        {retry
+          ? 'LinkedIn sign-in was cancelled or expired. Please try again.'
+          : 'Sign in with LinkedIn to share your name and email for your application.'}
       </Text>
 
       <Login.LinkedInButton href={linkedInAuthUri} />
@@ -211,31 +199,76 @@ function LinkedInAuthentication() {
 }
 
 function ApplicationForm() {
-  const [includeEducation, setIncludeEducation] = useState(false);
-  const { email } = useLoaderData<typeof loader>();
-  const { error, errors } = getErrors(useActionData<typeof action>());
+  const [studentPath, setStudentPath] = useState('education');
+  const { email, type } = useLoaderData<typeof loader>();
+  const lookup = useFetcher<typeof universityLoader>();
+  const [domain, setDomain] = useState('');
+  function checkDomain(value: string) {
+    const host = value.trim().toLowerCase().split('@')[1] || '';
+    setDomain(host);
+    if (host)
+      lookup.load('/university-domain?domain=' + encodeURIComponent(host));
+  }
+  const { error, errors } =
+    getErrors<Partial<Record<keyof z.input<typeof ApplicationFields>, string>>>(
+      useActionData<typeof action>()
+    );
 
   return (
     <Form className="form" data-gap="2rem" method="post">
       <Application readOnly={false}>
+        {type === 'student' && (
+          <Field
+            label="Current situation"
+            labelFor={keys.studentPath}
+            error={errors.studentPath}
+            required
+          >
+            <select
+              id={keys.studentPath}
+              name={keys.studentPath}
+              value={studentPath}
+              onChange={(event) => setStudentPath(event.target.value)}
+              className="w-full rounded-lg border p-2"
+              required
+            >
+              <option value="education">Enrolled in a program</option>
+              <option value="internship">Doing an internship</option>
+            </select>
+          </Field>
+        )}
+        {type === 'professional' && (
+          <p>
+            Professors can use their university email and include their academic
+            title in the role field for priority review after confirmation.
+          </p>
+        )}
         <Application.EmailField
+          student={type === 'student'}
+          onBlur={
+            type === 'student'
+              ? (e) => checkDomain(e.currentTarget.value)
+              : undefined
+          }
+          onChange={() => setDomain('')}
           defaultValue={email}
           error={errors.email}
           name={keys.email}
         />
+        {type === 'student' && domain && lookup.data?.domain === domain && (
+          <p className="text-sm" role="status">
+            {lookup.data.university
+              ? 'University domain recognized · ' +
+                lookup.data.university +
+                '. Confirm this inbox after applying.'
+              : 'University domain not recognized. Check the spelling or continue for manual review.'}
+          </p>
+        )}
         <Application.LinkedInField
           error={errors.linkedInUrl}
           name={keys.linkedInUrl}
         />
-        <label>
-          <input
-            type="checkbox"
-            checked={includeEducation}
-            onChange={(event) => setIncludeEducation(event.target.checked)}
-          />{' '}
-          Include my current studies (optional)
-        </label>
-        {includeEducation && (
+        {type === 'student' && studentPath === 'education' ? (
           <>
             <Application.SchoolField
               error={errors.schoolId}
@@ -265,7 +298,49 @@ function ApplicationForm() {
               }}
             />
           </>
+        ) : (
+          <>
+            <Field
+              required
+              label={
+                type === 'student' ? 'Internship role' : 'Role or area of work'
+              }
+              labelFor={keys.position}
+              error={errors.position}
+            >
+              <Input id={keys.position} name={keys.position} required />
+            </Field>
+            <Field
+              required={type === 'student'}
+              label={
+                type === 'student'
+                  ? 'Internship host'
+                  : 'Company, university or organization (optional)'
+              }
+              labelFor={keys.organization}
+              error={errors.organization}
+            >
+              <Input
+                id={keys.organization}
+                name={keys.organization}
+                required={type === 'student'}
+              />
+            </Field>
+          </>
         )}
+        <Field
+          label="Supporting link (optional)"
+          labelFor={keys.evidenceUrl}
+          error={errors.evidenceUrl}
+          description="Share a public HTTPS link to a faculty page, portfolio, project or organization profile. Keep private documents out of this field."
+        >
+          <Input
+            id={keys.evidenceUrl}
+            name={keys.evidenceUrl}
+            type="text"
+            placeholder="https://"
+          />
+        </Field>
         <Application.GenderField error={errors.gender} name={keys.gender} />
         <Application.OtherDemographicsField
           error={errors.otherDemographics}

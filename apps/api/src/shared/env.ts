@@ -27,8 +27,6 @@ const BaseEnvironmentConfig = z.object({
   GOOGLE_MAPS_API_KEY: EnvironmentVariable.optional(),
   INTERNAL_SLACK_BOT_TOKEN: z.string().optional(),
   INTERNAL_SLACK_NOTIFICATIONS_CHANNEL_ID: z.string().optional(),
-  LINKEDIN_CLIENT_ID: EnvironmentVariable.optional(),
-  LINKEDIN_CLIENT_SECRET: EnvironmentVariable.optional(),
   JWT_SECRET: EnvironmentVariable,
   MAILCHIMP_API_KEY: z.string().optional(),
   MAILCHIMP_AUDIENCE_ID: z.string().optional(),

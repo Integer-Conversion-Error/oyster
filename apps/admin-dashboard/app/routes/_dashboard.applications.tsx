@@ -41,6 +41,7 @@ import { getTimezone } from '@/shared/cookies.server';
 import { ensureUserAuthenticated } from '@/shared/session.server';
 
 const ApplicationsSearchParams = ListSearchParams.extend({
+  applicantType: z.enum(['student', 'professional', 'all']).catch('all'),
   status: Application.shape.status.or(z.literal('all')).catch('pending'),
 });
 
@@ -94,7 +95,7 @@ function FilterApplicationsForm() {
 
   return (
     <Form
-      className="flex w-full items-center"
+      className="flex w-full flex-wrap items-center gap-2"
       method="get"
       onChange={(e) => submit(e.currentTarget)}
     >
@@ -105,7 +106,23 @@ function FilterApplicationsForm() {
         placeholder="Search by email or name..."
       />
 
-      <div className="ml-auto w-32">
+      <div className="ml-auto w-44">
+        <label htmlFor={keys.applicantType} className="sr-only">
+          Applicant type
+        </label>
+        <Select
+          key={searchParams.applicantType}
+          defaultValue={searchParams.applicantType}
+          id={keys.applicantType}
+          name={keys.applicantType}
+          required
+        >
+          <option value="all">All applicants</option>
+          <option value="student">Student</option>
+          <option value="professional">Professional</option>
+        </Select>
+      </div>
+      <div className="w-32">
         <Select
           defaultValue={searchParams.status}
           id={keys.status}
@@ -156,9 +173,30 @@ function ApplicationsTable() {
       size: '240',
     },
     {
+      displayName: 'Applicant type',
+      size: '200',
+      render: ({ applicantType, studentPath }) =>
+        applicantType ? (
+          <Pill color={applicantType === 'student' ? 'amber-100' : 'lime-100'}>
+            {studentPath === 'internship'
+              ? 'Student · Intern'
+              : toTitleCase(applicantType)}
+          </Pill>
+        ) : (
+          'Unspecified'
+        ),
+    },
+    {
       displayName: 'Email',
       size: '320',
-      render: (application) => application.email,
+      render: ({ email, universityPriority }) => (
+        <div>
+          <div>{email}</div>
+          {universityPriority && (
+            <Pill color="lime-100">Confirmed university email</Pill>
+          )}
+        </div>
+      ),
     },
     {
       displayName: 'Status',
@@ -261,7 +299,7 @@ function ApplicationsTable() {
     <Table
       columns={columns}
       data={applications}
-      emptyMessage="No pending applications left to review."
+      emptyMessage="No applications match these filters."
     />
   );
 }

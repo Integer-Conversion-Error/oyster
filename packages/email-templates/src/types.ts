@@ -13,7 +13,9 @@ export const EmailTemplate = z.discriminatedUnion('name', [
   }),
   BaseEmail.extend({
     name: z.literal('application-created'),
-    data: Application.pick({ firstName: true }),
+    data: Application.pick({ firstName: true }).extend({
+      confirmationUrl: z.string().url().optional(),
+    }),
   }),
   BaseEmail.extend({
     name: z.literal('application-rejected'),

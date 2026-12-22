@@ -3,15 +3,11 @@ import { match } from 'ts-pattern';
 import { z } from 'zod';
 
 import {
-  exchangeLinkedInCodeForToken,
-  getLinkedInTokenInfo,
   loginWithOAuth,
   OAuthCodeState,
   saveGoogleDriveCredentials,
 } from '@oyster/core/api';
 import { isFeatureFlagEnabled } from '@oyster/core/feature-flags';
-import { track } from '@oyster/core/mixpanel';
-import { getRootDomainFromHostname } from '@oyster/utils';
 
 import { BunResponse } from '../shared/bun-response';
 
@@ -76,64 +72,6 @@ export async function handleGoogleDriveOauth(req: BunRequest) {
   await saveGoogleDriveCredentials(result.data.code);
 
   return BunResponse.json({ ok: true });
-}
-
-const LinkedInOAuthSearchParams = createOAuthSearchParamsSchema(
-  OAuthCodeState.pick({
-    clientRedirectUrl: true,
-    oauthRedirectUrl: true,
-  })
-);
-
-export async function handleLinkedInOauth(req: BunRequest) {
-  const { hostname, searchParams } = new URL(req.url);
-  const result = LinkedInOAuthSearchParams.safeParse(searchParams);
-
-  if (!result.success) {
-    return BunResponse.json(
-      { message: 'Failed to validate request.' },
-      { status: 400 }
-    );
-  }
-
-  const { code, state } = result.data;
-
-  const { accessToken } = await exchangeLinkedInCodeForToken({
-    code,
-    redirectUrl: state!.oauthRedirectUrl,
-  });
-
-  const { email, firstName, lastName } =
-    await getLinkedInTokenInfo(accessToken);
-
-  const redirectTo = new URL(state!.clientRedirectUrl);
-
-  const response = BunResponse.redirect(redirectTo);
-
-  const info = encodeURIComponent(
-    JSON.stringify({ email, firstName, lastName })
-  );
-
-  const domain = getRootDomainFromHostname(hostname);
-
-  response.headers.set(
-    'Set-Cookie',
-    `oauth_info=${info}; Domain=${domain}; Path=/; Max-Age=86400; Secure; SameSite=Lax; HttpOnly`
-  );
-
-  if (redirectTo.pathname === '/apply') {
-    track({
-      application: 'API',
-      event: 'Application Started',
-      properties: {
-        Email: email,
-        'First Name': firstName,
-        'Last Name': lastName,
-      },
-    });
-  }
-
-  return response;
 }
 
 export async function handleSlackOauth(req: BunRequest) {

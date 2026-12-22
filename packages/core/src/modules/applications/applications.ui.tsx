@@ -34,6 +34,7 @@ import {
 
 export {
   ApplicationStatus,
+  ApplicationFields,
   ApplyInput,
 } from '@/modules/applications/applications.types';
 
@@ -98,6 +99,7 @@ const EDUCATION_LEVELS_IN_ORDER: EducationLevel[] = [
   'masters',
   'phd',
   'bootcamp',
+  'other',
 ];
 
 Application.EducationLevelField = function EducationLevelField({
@@ -130,15 +132,26 @@ Application.EducationLevelField = function EducationLevelField({
 };
 
 Application.EmailField = function EmailField({
+  student = false,
+  onBlur,
+  onChange,
   defaultValue,
   error,
   name,
-}: FieldProps<string>) {
+}: FieldProps<string> & {
+  student?: boolean;
+  onBlur?: React.FocusEventHandler<HTMLInputElement>;
+  onChange?: React.ChangeEventHandler<HTMLInputElement>;
+}) {
   const { readOnly } = useContext(ApplicationContext);
 
   return (
     <Field
-      description="Use a personal, work or school email you can access."
+      description={
+        student
+          ? 'Use your school email if available. Confirm your inbox using the link we send. Other domains require manual review.'
+          : 'Use an email you can access. A work address is optional.'
+      }
       error={error}
       label="Email"
       labelFor={name}
@@ -151,6 +164,8 @@ Application.EmailField = function EmailField({
         readOnly={readOnly}
         required
         type="email"
+        onBlur={onBlur}
+        onChange={onChange}
       />
     </Field>
   );
@@ -241,7 +256,7 @@ const YEARS_IN_ORDER = run(() => {
 
   const CURRENT_YEAR = new Date().getFullYear();
 
-  for (let year = CURRENT_YEAR - 1; year <= CURRENT_YEAR + 5; year++) {
+  for (let year = CURRENT_YEAR - 1; year <= CURRENT_YEAR + 10; year++) {
     years.push(year);
   }
 

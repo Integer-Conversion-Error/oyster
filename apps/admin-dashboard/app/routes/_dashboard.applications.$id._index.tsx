@@ -15,8 +15,11 @@ import {
 import { type EducationLevel } from '@oyster/core/admin-dashboard/ui';
 import {
   acceptApplication,
+  universityForDomain,
+  isAcademicApplicant,
   getApplication,
   rejectApplication,
+  resendApplicationConfirmation,
 } from '@oyster/core/applications';
 import { ApplicationRejectionReason } from '@oyster/core/applications/types';
 import { Application } from '@oyster/core/applications/ui';
@@ -45,6 +48,13 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   const application = await getApplication(
     params.id as string,
     [
+      'applications.applicantType',
+      'applications.studentPath',
+      'applications.organization',
+      'applications.position',
+      'applications.evidenceUrl',
+      'applications.emailVerifiedAt',
+      'applications.autoReviewJobStatus',
       'applications.createdAt',
       'applications.contribution',
       'applications.educationLevel',
@@ -75,6 +85,8 @@ export async function loader({ params, request }: LoaderFunctionArgs) {
   return {
     application: {
       ...application,
+      academic: isAcademicApplicant(application),
+      university: universityForDomain(application.email.split('@')[1] ?? ''),
       ...(application.referrerId && {
         referrerUri: `${ENV.STUDENT_PROFILE_URL}/directory/${application.referrerId}`,
       }),
@@ -93,6 +105,13 @@ export async function action({ params, request }: ActionFunctionArgs) {
 
   try {
     switch (action) {
+      case 'resend': {
+        await resendApplicationConfirmation(params.id as string);
+        toast(session, { message: 'Confirmation email queued.' });
+        return redirect(request.url, {
+          headers: { 'Set-Cookie': await commitSession(session) },
+        });
+      }
       case 'accept': {
         await acceptApplication(params.id as string, user(session));
 
@@ -159,6 +178,8 @@ export default function ApplicationPage() {
 
   const { application } = useLoaderData<typeof loader>();
 
+  const student = application.applicantType === 'student';
+  const awaitingEmail = student && !application.emailVerifiedAt;
   function onToggleVisibility() {
     setShowAll((value) => !value);
   }
@@ -196,6 +217,7 @@ export default function ApplicationPage() {
           <Form method="post">
             <Button.Group>
               <Button
+                disabled={awaitingEmail}
                 color="success"
                 name="action"
                 submitting={acceptButtonSubmitting}
@@ -211,6 +233,75 @@ export default function ApplicationPage() {
         )}
       </header>
 
+      <section className="flex flex-col gap-2 rounded-xl border border-gray-200 p-4">
+        <strong>
+          {student
+            ? application.studentPath === 'internship'
+              ? 'Student · Internship'
+              : 'Student'
+            : application.applicantType === 'professional'
+              ? 'Professional'
+              : 'Applicant type unspecified'}
+        </strong>
+        {application.position && (
+          <p>
+            {application.position}
+            {application.organization && ' · ' + application.organization}
+          </p>
+        )}
+        {application.academic && (
+          <p>
+            {application.emailVerifiedAt
+              ? 'Inbox confirmed'
+              : 'Awaiting email confirmation'}{' '}
+            ·{' '}
+            {application.university
+              ? 'University domain · ' + application.university
+              : 'Unrecognized domain · check affiliation manually'}
+          </p>
+        )}
+        {application.academic &&
+          !application.emailVerifiedAt &&
+          application.status !== 'accepted' && (
+            <Form method="post">
+              <Button type="submit" name="action" value="resend">
+                Resend confirmation
+              </Button>
+            </Form>
+          )}
+        {application.autoReviewJobStatus === 'FAILED' && (
+          <p>
+            Automatic review failed. Check for duplicates and bounced email
+            before approving.
+          </p>
+        )}
+        {student && (
+          <p>
+            Compare the{' '}
+            {application.studentPath === 'internship'
+              ? 'internship role and host'
+              : 'program and graduation date'}{' '}
+            with the applicant’s LinkedIn profile. An email domain alone does
+            not establish current enrollment.
+          </p>
+        )}
+        {application.applicantType === 'professional' && (
+          <p>
+            Review the role against LinkedIn and any public evidence the
+            applicant provided.
+          </p>
+        )}
+        {application.evidenceUrl && (
+          <a
+            className="link break-all"
+            href={application.evidenceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Supporting link · {application.evidenceUrl}
+          </a>
+        )}
+      </section>
       {!!application.referrerUri && (
         <div className="flex gap-2 rounded-lg border border-primary border-opacity-25 bg-primary bg-opacity-10 px-2 py-4">
           <span>
