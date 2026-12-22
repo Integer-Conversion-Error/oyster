@@ -22,6 +22,7 @@ import {
   slackWorker,
 } from '@oyster/core/api';
 
+import { handleEventNewsletter } from './handlers/event-newsletter';
 import {
   handleGoogleDriveOauth,
   handleGoogleOauth,
@@ -43,6 +44,7 @@ async function bootstrap() {
     routes: {
       '/health': new BunResponse('OK'),
       '/public/events': { GET: handlePublicEvents },
+      '/public/events/newsletter': (request) => handleEventNewsletter(request),
       '/oauth/google': handleGoogleOauth,
       '/oauth/google/drive': handleGoogleDriveOauth,
       '/oauth/linkedin': handleLinkedInOauth,
