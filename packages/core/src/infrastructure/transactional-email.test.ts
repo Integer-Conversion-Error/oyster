@@ -1,6 +1,7 @@
-import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 
 import { readMailConfig } from './mail-config';
+import * as sentry from './sentry';
 import { deliverEmail, hasEmailBounced } from './transactional-email';
 
 const sender = 'hello@example.org';
@@ -20,7 +21,7 @@ const original = process.env.EMAIL_PROVIDER;
 afterEach(() => {
   if (original === undefined) delete process.env.EMAIL_PROVIDER;
   else process.env.EMAIL_PROVIDER = original;
-  mockFetch.mockClear();
+  mockFetch.mockRestore();
 });
 
 // Only mock calls, not Bun's fetch.preconnect extension. Rejected promises
@@ -28,12 +29,15 @@ afterEach(() => {
 const http: {
   fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
 } = globalThis;
-const mockFetch = spyOn(http, 'fetch').mockImplementation(async () => {
-  throw new Error('Unexpected network call');
-});
+const interceptFetch = () =>
+  spyOn(http, 'fetch').mockImplementation(async () => {
+    throw new Error('Unexpected network call');
+  });
+let mockFetch: ReturnType<typeof interceptFetch>;
 
-afterAll(() => {
-  mockFetch.mockRestore();
+// The database test preload restores every spy after each test.
+beforeEach(() => {
+  mockFetch = interceptFetch();
 });
 
 test('Resend accepts a single recipient, HTML, replies and attachments', async () => {
@@ -109,4 +113,78 @@ test('Postmark remains available with existing settings and invalid selections f
   expect(mockFetch.mock.calls[0]?.[0]).toBe(
     'https://api.postmarkapp.com/email'
   );
+});
+
+test('a failed Resend delivery does not replay on explicit Postmark rollback', async () => {
+  mockFetch
+    .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ ErrorCode: 0 }));
+  await expect(deliverEmail(message, resend)).rejects.toThrow(
+    'Email delivery failed'
+  );
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+
+  const rollback = readMailConfig({
+    EMAIL_PROVIDER: 'postmark',
+    POSTMARK_FROM_EMAIL: sender,
+    POSTMARK_API_TOKEN: 'fake',
+  });
+
+  await deliverEmail({ ...message, subject: 'Fresh message' }, rollback);
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+  const [target, init] = mockFetch.mock.calls[1]!;
+
+  expect(target).toBe('https://api.postmarkapp.com/email');
+  expect(JSON.parse(String(init?.body)).Subject).toBe('Fresh message');
+});
+
+test('Postmark rollback keeps response bodies, addresses and request errors out of reports', async () => {
+  const reports = spyOn(sentry, 'reportException').mockImplementation(() => {});
+  const privateData = 'qa@example.org /confirm-application?token=private';
+  const rollback = readMailConfig({
+    EMAIL_PROVIDER: 'postmark',
+    POSTMARK_FROM_EMAIL: sender,
+    POSTMARK_API_TOKEN: 'fake',
+  });
+
+  process.env.EMAIL_PROVIDER = 'postmark';
+
+  try {
+    mockFetch
+      .mockResolvedValueOnce(
+        Response.json({ message: privateData }, { status: 503 })
+      )
+      .mockResolvedValueOnce(Response.json({ message: privateData }))
+      .mockImplementationOnce(async () => {
+        throw new Error(privateData);
+      })
+      .mockImplementationOnce(async () => {
+        throw new Error(privateData);
+      });
+
+    for (let i = 0; i < 3; i++) {
+      expect(await hasEmailBounced(message.to)).toBeNull();
+    }
+
+    await expect(deliverEmail(message, rollback)).rejects.toThrow(
+      'Email delivery failed'
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(4);
+
+    for (const [, init] of mockFetch.mock.calls) {
+      expect(init?.redirect).toBe('error');
+      expect(init?.signal).toBeDefined();
+    }
+
+    expect(reports.mock.calls.length).toBeGreaterThanOrEqual(3);
+
+    for (const [error, context] of reports.mock.calls) {
+      const log = String(error) + JSON.stringify(context);
+
+      expect(log).not.toContain(privateData);
+      expect(log).not.toContain(message.to);
+    }
+  } finally {
+    reports.mockRestore();
+  }
 });

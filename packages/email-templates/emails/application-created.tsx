@@ -5,8 +5,8 @@ import { type EmailTemplateData } from '../src/types';
 
 export function ApplicationCreatedEmail({
   firstName,
-  externalResources,
-}: EmailTemplateData<'application-created'> & { externalResources?: boolean }) {
+  confirmationUrl,
+}: EmailTemplateData<'application-created'>) {
   return (
     <Email.Template>
       <Email.Preview>
@@ -21,24 +21,15 @@ export function ApplicationCreatedEmail({
           received your application and will provide you with an update soon.
         </Email.Text>
 
-        {externalResources && (
+        {confirmationUrl && (
           <Email.Text>
-            In the meantime, be sure to follow us on{' '}
-            <Email.Link href="https://www.instagram.com/colorstackorg">
-              Instagram
-            </Email.Link>
-            ,{' '}
-            <Email.Link href="https://twitter.com/colorstackorg">
-              Twitter
-            </Email.Link>
-            , and{' '}
-            <Email.Link href="https://www.linkedin.com/company/colorstack">
-              LinkedIn
-            </Email.Link>
-            !
+            <Email.Link href={confirmationUrl}>
+              Confirm your email address
+            </Email.Link>{' '}
+            within seven days to verify the address on your application. If you
+            did not apply, ignore this message.
           </Email.Text>
         )}
-
         <Email.Signature />
       </Email.Main>
     </Email.Template>

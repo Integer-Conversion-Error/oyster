@@ -7,6 +7,7 @@ import {
   BullQueue,
   type GetBullJobData,
 } from '@/infrastructure/bull.types';
+import { jobFailure } from '@/infrastructure/job-failure';
 import { redis } from '@/infrastructure/redis';
 import { reportException } from '@/infrastructure/sentry';
 import { jobFeatures } from '@/modules/feature-flags/job-features';
@@ -88,7 +89,9 @@ export function job<JobName extends BullJob['name']>(
   data: GetBullJobData<JobName>,
   options?: JobsOptions
 ): void {
-  enqueue(name, data, options).catch((e) => reportException(e));
+  enqueue(name, data, options).catch((e) =>
+    reportException(...jobFailure(e, { name }))
+  );
 }
 
 export async function isJobEnabled(name: string, data?: unknown) {
@@ -119,7 +122,7 @@ async function enqueue(name: string, data: unknown, options?: JobsOptions) {
   });
 
   if (!result.success) {
-    reportException(result.error);
+    reportException(...jobFailure(result.error, { name }));
 
     return;
   }
@@ -129,7 +132,14 @@ async function enqueue(name: string, data: unknown, options?: JobsOptions) {
   const queueName = job.name.split('.')[0];
   const queue = getQueue(queueName);
 
-  await queue.add(job.name, job.data, options);
+  // Mail jobs contain one-time codes, private addresses and confirmation URLs.
+  // Keep pending work but never archive the payload after a terminal result.
+  const settings =
+    job.name === 'notification.email.send'
+      ? { ...options, removeOnComplete: true, removeOnFail: true }
+      : options;
+
+  await queue.add(job.name, job.data, settings);
 }
 
 /**
@@ -215,12 +225,7 @@ export function registerWorker<Schema extends ZodType>(
   );
 
   worker.on('failed', (job, error) => {
-    reportException(error, {
-      jobData: job?.data,
-      jobId: job?.id,
-      jobName: job?.name,
-      queueName: job?.queueName,
-    });
+    reportException(...jobFailure(error, job));
   });
 
   // A worker whose run loop dies takes its whole queue down with it, silently.
