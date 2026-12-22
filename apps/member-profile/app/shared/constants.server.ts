@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { readMailConfig } from '@oyster/core/mail-config';
 import { Environment } from '@oyster/core/member-profile/ui';
 
 const EnvironmentVariable = z.string().trim().min(1);
@@ -59,9 +60,9 @@ const EnvironmentConfig = z.discriminatedUnion('ENVIRONMENT', [
   }),
   BaseEnvironmentConfig.extend({
     ENVIRONMENT: z.literal(Environment.PRODUCTION),
-    POSTMARK_FROM_EMAIL: z.string().trim().email(),
-    POSTMARK_API_TOKEN: EnvironmentVariable,
   }),
 ]);
 
 export const ENV = EnvironmentConfig.parse(process.env);
+
+if (ENV.ENVIRONMENT === Environment.PRODUCTION) readMailConfig();

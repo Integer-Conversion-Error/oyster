@@ -5,6 +5,7 @@
 import { z } from 'zod';
 
 import { Environment } from '@oyster/core/api';
+import { readMailConfig } from '@oyster/core/mail-config';
 
 const EnvironmentVariable = z.string().trim().min(1);
 
@@ -35,7 +36,6 @@ const BaseEnvironmentConfig = z.object({
   OPENAI_API_KEY: z.string().optional(),
   PINECONE_API_KEY: z.string().optional(),
   PORT: z.coerce.number(),
-  POSTMARK_API_TOKEN: EnvironmentVariable,
   R2_ACCESS_KEY_ID: EnvironmentVariable,
   R2_ACCOUNT_ID: EnvironmentVariable,
   R2_BUCKET_NAME: EnvironmentVariable,
@@ -60,7 +60,6 @@ const BaseEnvironmentConfig = z.object({
 
 const EnvironmentConfig = z.discriminatedUnion('ENVIRONMENT', [
   BaseEnvironmentConfig.partial({
-    POSTMARK_API_TOKEN: true,
     R2_ACCESS_KEY_ID: true,
     R2_ACCOUNT_ID: true,
     R2_BUCKET_NAME: true,
@@ -75,10 +74,11 @@ const EnvironmentConfig = z.discriminatedUnion('ENVIRONMENT', [
   }),
   BaseEnvironmentConfig.extend({
     ENVIRONMENT: z.literal(Environment.PRODUCTION),
-    POSTMARK_FROM_EMAIL: z.string().trim().email(),
   }),
 ]);
 
 // Parse the environment variables into a type-safe object - will throw an
 // error if it fails.
 export const ENV = EnvironmentConfig.parse(process.env);
+
+if (ENV.ENVIRONMENT === Environment.PRODUCTION) readMailConfig();

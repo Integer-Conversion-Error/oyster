@@ -17,36 +17,19 @@ import {
   StudentRemovedEmail,
 } from '@oyster/email-templates';
 
-import { sendEmail as sendPostmarkEmail } from '@/infrastructure/postmark';
+import { deliverEmail } from '@/infrastructure/transactional-email';
 import { getFeatures } from '@/modules/feature-flags/queries/is-feature-flag-enabled';
 import { ENVIRONMENT } from '@/shared/env';
 import { getNodemailerTransporter } from '../shared/email.utils';
 
-// Functions
-
-/**
- * Sends an email to the given recipient.
- *
- * Note: This function will behave differently based on the environment.
- * - In `production`, this will send an email using Postmark.
- * - In `development`, this will send an email using Nodemailer, which under
- *   the hood will simply use the developer's own email account.
- * - In `test`, this function will do nothing b/c we don't want to send emails.
- *
- * The reason we can't use a cloud service like Postmark in development is
- * because you typically need to verify your domain before you can send emails
- * with a service like Postmark. However, most contributors won't be able to do
- * so because they don't own the domain of their personal/school email. So, we
- * use Nodemailer in development, which allows developers to authenticate their
- * own email account and send emails from there.
- */
+// Development uses local SMTP and tests never deliver email.
 export async function sendEmail(input: EmailTemplate) {
   return match(ENVIRONMENT)
     .with('development', () => {
       return sendEmailWithNodemailer(input);
     })
     .with('production', () => {
-      return sendEmailWithPostmark(input);
+      return sendProductionEmail(input);
     })
     .with('test', () => {
       // We don't want to send emails in the test environment...
@@ -55,31 +38,13 @@ export async function sendEmail(input: EmailTemplate) {
     .exhaustive();
 }
 
-async function sendEmailWithPostmark(input: EmailTemplate) {
-  const sender = process.env.POSTMARK_FROM_EMAIL;
-
-  if (!sender) {
-    throw new Error('POSTMARK_FROM_EMAIL must be configured in production.');
-  }
-
-  const attachments = await getAttachments(input);
-
-  await sendPostmarkEmail({
-    Attachments: attachments?.map((attachment) => {
-      return {
-        Content: attachment.content,
-        ContentType: attachment.contentType,
-        Name: attachment.name,
-      };
-    }),
-    From: `TurkStack <${sender}>`,
-    HtmlBody: await getHtml(input),
-    ReplyTo: sender,
-    Subject: getSubject(input),
-    To: input.to,
+async function sendProductionEmail(input: EmailTemplate) {
+  await deliverEmail({
+    attachments: await getAttachments(input),
+    html: await getHtml(input),
+    subject: getSubject(input),
+    to: input.to,
   });
-
-  console.log(`[${input.name}]: Email sent to "${input.to}"! 📫`);
 }
 
 async function sendEmailWithNodemailer(input: EmailTemplate) {
