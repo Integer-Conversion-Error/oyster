@@ -7,6 +7,7 @@ import {
   R2_PUBLIC_BUCKET_NAME,
   R2_PUBLIC_BUCKET_URL,
 } from '@/infrastructure/s3';
+import { profileImageType } from './profile-image-type';
 
 type UploadProfilePictureInput = {
   memberId: string;
@@ -35,6 +36,15 @@ export async function uploadProfilePicture({
     return;
   }
 
+  // An empty bucket would make the storage client fall back to private files.
+  if (
+    !R2_PUBLIC_BUCKET_NAME ||
+    !R2_PUBLIC_BUCKET_URL ||
+    R2_PUBLIC_BUCKET_NAME === process.env.R2_BUCKET_NAME
+  ) {
+    throw new Error('A separate public profile image bucket is required.');
+  }
+
   const response = await fetch(pictureUrl);
 
   if (!response.ok) {
@@ -44,18 +54,19 @@ export async function uploadProfilePicture({
   const arrayBuffer = await response.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  const contentType = response.headers.get('content-type');
+  const contentType = profileImageType(
+    buffer,
+    response.headers.get('content-type')
+  );
 
-  const extension = contentType?.includes('image/')
-    ? contentType.split('/')[1]
-    : null;
+  if (!contentType) return;
 
-  const key = extension ? `members/${id()}.${extension}` : `members/${id()}`;
+  const key = `members/${id()}.${contentType.slice('image/'.length)}`;
 
   await putObject({
     bucket: R2_PUBLIC_BUCKET_NAME,
     content: buffer,
-    contentType: contentType || undefined,
+    contentType,
     key,
   });
 
