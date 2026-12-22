@@ -1,4 +1,4 @@
-import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 
 import { readMailConfig } from './mail-config';
 import * as sentry from './sentry';
@@ -21,7 +21,7 @@ const original = process.env.EMAIL_PROVIDER;
 afterEach(() => {
   if (original === undefined) delete process.env.EMAIL_PROVIDER;
   else process.env.EMAIL_PROVIDER = original;
-  mockFetch.mockClear();
+  mockFetch.mockRestore();
 });
 
 // Only mock calls, not Bun's fetch.preconnect extension. Rejected promises
@@ -29,12 +29,15 @@ afterEach(() => {
 const http: {
   fetch: (...args: Parameters<typeof fetch>) => ReturnType<typeof fetch>;
 } = globalThis;
-const mockFetch = spyOn(http, 'fetch').mockImplementation(async () => {
-  throw new Error('Unexpected network call');
-});
+const interceptFetch = () =>
+  spyOn(http, 'fetch').mockImplementation(async () => {
+    throw new Error('Unexpected network call');
+  });
+let mockFetch: ReturnType<typeof interceptFetch>;
 
-afterAll(() => {
-  mockFetch.mockRestore();
+// The database test preload restores every spy after each test.
+beforeEach(() => {
+  mockFetch = interceptFetch();
 });
 
 test('Resend accepts a single recipient, HTML, replies and attachments', async () => {
