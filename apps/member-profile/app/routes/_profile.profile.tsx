@@ -55,7 +55,7 @@ export async function action({ request }: ActionFunctionArgs) {
 
   const invalid = () =>
     data(
-      { error: 'Choose a valid JPEG, PNG, GIF or WebP image up to 5 MB.' },
+      { message: 'Choose a valid JPEG, PNG, GIF or WebP image up to 5 MB.' },
       { status: 400 }
     );
 
@@ -85,13 +85,12 @@ export async function action({ request }: ActionFunctionArgs) {
     }
   } catch {
     return data(
-      { error: 'Could not update your photo. Please try again.' },
+      { message: 'Could not update your photo. Please try again.' },
       { status: 503 }
     );
   }
 
   return data({
-    error: '',
     message: intent === 'remove' ? 'Photo removed.' : 'Photo saved.',
   });
 }
@@ -219,10 +218,7 @@ function ProfileHeader() {
             )}
           </div>
           <p role="status" className="mt-2">
-            {busy
-              ? 'Updating photo…'
-              : photo.data?.error ||
-                (photo.data && 'message' in photo.data && photo.data.message)}
+            {busy ? 'Updating photo…' : photo.data?.message}
           </p>
         </details>
       </div>
