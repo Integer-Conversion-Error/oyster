@@ -26,6 +26,7 @@
     "./employment/types": "./src/modules/employment/employment.types.ts",
     "./employment/ui": "./src/modules/employment/ui/companies.ui.tsx",
     "./events": "./src/modules/events/events.ts",
+    "./events/newsletter": "./src/modules/events/newsletter.ts",
     "./events/attendees": "./src/modules/events/event-attendees.ts",
     "./events/registrations": "./src/modules/events/event-registrations.ts",
     "./gamification": "./src/modules/gamification/gamification.ts",
