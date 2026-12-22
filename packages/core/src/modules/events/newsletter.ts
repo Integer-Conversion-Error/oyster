@@ -20,6 +20,10 @@ export const NewsletterRequest = z.discriminatedUnion('action', [
 
 type Mail = { to: string; subject: string; html: string };
 
+function cooldownKey(email: string) {
+  return 'event-newsletter:' + createHash('sha256').update(email).digest('hex');
+}
+
 async function sendMail(mail: Mail) {
   if (process.env.ENVIRONMENT === 'production') return deliverEmail(mail);
   if (process.env.ENVIRONMENT !== 'development')
@@ -34,9 +38,14 @@ export async function updateNewsletter(
   send: (mail: Mail) => Promise<void> = sendMail
 ) {
   if (input.action === 'unsubscribe') {
-    await sql`delete from event_newsletter where unsubscribe_token = ${input.token}`.execute(
-      db
-    );
+    const { rows } = await sql<{ email: string }>`
+      delete from event_newsletter where unsubscribe_token = ${input.token}
+      returning email
+    `.execute(db);
+
+    // A stale link must not clear the cooldown on a later subscription.
+    // The database deletion is authoritative even if Redis is unavailable.
+    if (rows[0]) await redis.del(cooldownKey(rows[0].email)).catch(() => {});
 
     return 'unsubscribed';
   }
@@ -54,8 +63,7 @@ export async function updateNewsletter(
 
   const { email, language } = input;
   const tr = language === 'tr';
-  const key =
-    'event-newsletter:' + createHash('sha256').update(email).digest('hex');
+  const key = cooldownKey(email);
 
   // Limit repeated requests independently of whether the address is subscribed.
   if (!(await redis.set(key, '1', 'EX', 300, 'NX'))) return 'requested';
