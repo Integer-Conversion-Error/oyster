@@ -39,6 +39,7 @@ function locationCoordinates(
 ) {
   if (city === undefined) return undefined;
   if (!city) return null;
+
   if (latitude != null && longitude != null) {
     return point({ x: longitude, y: latitude });
   }

@@ -39,6 +39,7 @@ export async function action({ request }: ActionFunctionArgs) {
   const session = await ensureUserAuthenticated(request);
 
   if (request.method !== 'POST') throw new Response(null, { status: 405 });
+
   if (
     request.headers.get('Origin') !== new URL(ENV.STUDENT_PROFILE_URL).origin
   ) {
