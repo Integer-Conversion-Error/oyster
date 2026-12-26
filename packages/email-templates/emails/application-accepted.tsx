@@ -44,11 +44,11 @@ export function ApplicationAcceptedEmail({
                 }
                 fontWeight="bold"
               >
-                Complete your TurkStack profile
-              </Email.Link>
-              . This should only take about 5 minutes. Upon completion, you'll
-              have full access to your <b>Member Profile</b>. This is the
-              powerhouse of your TurkStack membership. 💪 Take a few minutes to:
+                Sign in to TurkStack
+              </Email.Link>{' '}
+              with the email you applied with. Enter the one-time code sent to
+              this inbox to access your dashboard. You can add a backup email,
+              location and other profile details later.
             </Email.Text>
 
             <ul>

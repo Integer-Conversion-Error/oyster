@@ -145,7 +145,7 @@ function FirstTimeModal() {
           />
         )}
         <FirstTimeListItem
-          description="Keep all your information up to date."
+          description="Add a backup email, city or social links whenever you like."
           icon={<User />}
           label="Profile"
           to={Route['/profile']}

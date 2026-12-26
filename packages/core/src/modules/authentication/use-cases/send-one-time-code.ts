@@ -31,7 +31,10 @@ export async function sendOneTimeCode({
         .selectFrom('studentEmails')
         .leftJoin('students', 'students.id', 'studentEmails.studentId')
         .select(['students.id', 'students.firstName', 'students.status'])
-        .where('studentEmails.email', 'ilike', email)
+        .where('studentEmails.deletedAt', 'is', null)
+        .where((eb) =>
+          eb(eb.fn('lower', ['studentEmails.email']), '=', email.toLowerCase())
+        )
         .executeTakeFirst();
     })
     .exhaustive();

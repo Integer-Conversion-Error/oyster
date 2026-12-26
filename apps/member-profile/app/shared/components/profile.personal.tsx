@@ -120,8 +120,7 @@ export function CommunityFields({
       <Field
         label="Languages Spoken"
         error={errors.languagesSpoken}
-        required
-        description="Choose at least one language. Members can find you by language and hometown when you join the directory."
+        description="Optional. Members can find you by language and hometown when you join the directory."
       >
         <div className="grid grid-cols-2 gap-3">
           {languages.map((language) => (

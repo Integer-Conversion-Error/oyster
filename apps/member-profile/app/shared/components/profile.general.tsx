@@ -1,9 +1,19 @@
 import { useState } from 'react';
 
 import { CityCombobox, type CityComboboxProps } from '@oyster/core/location/ui';
+import { nullableField, Student } from '@oyster/types';
 import { Field, type FieldProps, Input, Text } from '@oyster/ui';
 
+export const locationFields = {
+  currentLocation: nullableField(Student.shape.currentLocation),
+  currentLocationLatitude: nullableField(Student.shape.currentLocationLatitude),
+  currentLocationLongitude: nullableField(
+    Student.shape.currentLocationLongitude
+  ),
+};
+
 export function CurrentLocationField({
+  autocomplete,
   defaultValue,
   defaultLatitude,
   defaultLongitude,
@@ -11,24 +21,34 @@ export function CurrentLocationField({
   latitudeName,
   longitudeName,
   name,
-}: FieldProps<string> & Omit<CityComboboxProps, 'required'>) {
+}: FieldProps<string> &
+  Omit<CityComboboxProps, 'required'> & {
+    autocomplete: boolean;
+  }) {
   return (
     <Field
-      description="We'll use this to connect you to TurkStack members and events in your area."
+      description="Optional. Enter your city to help nearby members find you if you join the directory."
       error={error}
       labelFor={name}
       label="Current Location"
-      required
     >
-      <CityCombobox
-        defaultLatitude={defaultLatitude}
-        defaultLongitude={defaultLongitude}
-        defaultValue={defaultValue}
-        name={name}
-        latitudeName={latitudeName}
-        longitudeName={longitudeName}
-        required
-      />
+      {autocomplete ? (
+        <CityCombobox
+          defaultLatitude={defaultLatitude}
+          defaultLongitude={defaultLongitude}
+          defaultValue={defaultValue}
+          name={name}
+          latitudeName={latitudeName}
+          longitudeName={longitudeName}
+        />
+      ) : (
+        <Input
+          defaultValue={defaultValue}
+          id={name}
+          name={name}
+          placeholder="e.g. Ottawa, Canada"
+        />
+      )}
     </Field>
   );
 }

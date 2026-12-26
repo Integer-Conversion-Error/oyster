@@ -20,8 +20,12 @@ import {
 } from '@oyster/ui';
 
 import { JoinDirectoryNextButton } from '@/routes/_profile.directory.join';
-import { CurrentLocationField } from '@/shared/components/profile.general';
+import {
+  CurrentLocationField,
+  locationFields,
+} from '@/shared/components/profile.general';
 import { Route } from '@/shared/constants';
+import { ENV } from '@/shared/constants.server';
 import { getMember } from '@/shared/queries';
 import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
@@ -33,14 +37,13 @@ export async function loader({ request }: LoaderFunctionArgs) {
     .executeTakeFirstOrThrow();
 
   return {
+    autocomplete: !!ENV.GOOGLE_MAPS_API_KEY,
     student,
   };
 }
 
 const UpdateGeneralInformation = z.object({
-  currentLocation: Student.shape.currentLocation.unwrap(),
-  currentLocationLatitude: Student.shape.currentLocationLatitude.unwrap(),
-  currentLocationLongitude: Student.shape.currentLocationLongitude.unwrap(),
+  ...locationFields,
   headline: Student.shape.headline.unwrap(),
 });
 
@@ -63,7 +66,7 @@ export async function action({ request }: ActionFunctionArgs) {
 const keys = UpdateGeneralInformation.keyof().enum;
 
 export default function UpdateGeneralInformationForm() {
-  const { student } = useLoaderData<typeof loader>();
+  const { autocomplete, student } = useLoaderData<typeof loader>();
   const { errors } = getErrors(useActionData<typeof action>());
 
   return (
@@ -81,6 +84,7 @@ export default function UpdateGeneralInformationForm() {
       <Divider />
 
       <CurrentLocationField
+        autocomplete={autocomplete}
         defaultLatitude={student.currentLocationCoordinates?.y}
         defaultLongitude={student.currentLocationCoordinates?.x}
         defaultValue={student.currentLocation || undefined}

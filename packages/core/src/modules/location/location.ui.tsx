@@ -44,8 +44,8 @@ export function CityCombobox({
 
   const detailsFetcher = useFetcher<CityDetailsResult>();
 
-  const latitude = detailsFetcher.data?.latitude || defaultLatitude;
-  const longitude = detailsFetcher.data?.longitude || defaultLongitude;
+  const latitude = detailsFetcher.data?.latitude ?? defaultLatitude;
+  const longitude = detailsFetcher.data?.longitude ?? defaultLongitude;
 
   return (
     <Combobox defaultDisplayValue={defaultValue} defaultValue={defaultValue}>
