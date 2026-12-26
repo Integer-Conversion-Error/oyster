@@ -77,13 +77,12 @@ function FirstTimeModal() {
       </Modal.Header>
 
       <Modal.Description>
-        Here's a quick breakdown of the important sections of the Member
-        Profile:
+        Explore the community and update your profile whenever you're ready.
       </Modal.Description>
 
       <ul className="grid grid-cols-2 gap-2">
         <FirstTimeListItem
-          description="An list of all the members in the community. Joining is optional, but please join!"
+          description="Find other members who joined the directory. Listing your own profile is optional."
           icon={<Users />}
           label="Member Directory"
           to={Route['/directory']}
