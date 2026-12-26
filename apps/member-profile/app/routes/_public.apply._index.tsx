@@ -10,7 +10,7 @@ import {
   useFetcher,
   useLoaderData,
 } from 'react-router';
-import { z } from 'zod';
+import { type z } from 'zod';
 
 import { apply } from '@oyster/core/applications';
 import { ApplicantType } from '@oyster/core/applications/types';
@@ -28,17 +28,17 @@ import {
   ErrorMessage,
   Field,
   getErrors,
+  Input,
   Link,
   Login,
   Text,
   type TextProps,
-  Input,
 } from '@oyster/ui';
+
+import type { loader as universityLoader } from '@/routes/university-domain';
+import { Route } from '@/shared/constants';
 import { ENV } from '@/shared/constants.server';
 import { identitySchema } from '@/shared/linkedin.server';
-import type { loader as universityLoader } from './university-domain';
-
-import { Route } from '@/shared/constants';
 import { commitSession, getSession } from '@/shared/session.server';
 
 export const meta: MetaFunction = () => {
@@ -49,37 +49,48 @@ export const meta: MetaFunction = () => {
   });
 };
 
+function applicationReferral(params: URLSearchParams) {
+  const id = params.get('r');
+
+  return id && id.length <= 128 ? id : undefined;
+}
+
 export async function loader({ request }: LoaderFunctionArgs) {
   const { searchParams } = new URL(request.url);
-
-  // The referral ID is passed as a query parameter, and it must be present
-  // when the user submits the form in order to be processed correctly.
   const type = ApplicantType.safeParse(searchParams.get('type')).data;
-  const referralId = searchParams.get('r');
+  const referralId = applicationReferral(searchParams);
 
-  const referral = referralId
-    ? await getReferral({
-        select: ['email'],
-        where: { id: referralId },
-      })
+  // The parent hides the form when applications close, but this loader
+  // still runs. Keep the sign-in URL and any prefilled email out of its data.
+  const enabled =
+    type &&
+    ENV.LINKEDIN_CLIENT_ID &&
+    ENV.LINKEDIN_CLIENT_SECRET &&
+    (await isFeatureFlagEnabled('family_application'));
+  const identity = enabled
+    ? identitySchema.safeParse(
+        (await getSession(request)).get('linkedinIdentity')
+      ).data
     : undefined;
+  const referral =
+    identity && referralId
+      ? await getReferral({
+          select: ['email'],
+          where: { id: referralId, status: 'sent' },
+        })
+      : undefined;
 
-  const session = await getSession(request);
-  const identity = identitySchema.safeParse(
-    session.get('linkedinIdentity')
-  ).data;
   const query = new URLSearchParams({ start: '1', type: type ?? '' });
+
   if (referralId) query.set('r', referralId);
+
   return {
     type,
     email:
       referral?.email ??
       (type === 'professional' ? identity?.email : undefined),
     isLinkedInAuthenticated: !!identity,
-    linkedInAuthUri:
-      ENV.LINKEDIN_CLIENT_ID && ENV.LINKEDIN_CLIENT_SECRET
-        ? '/auth/linkedin?' + query
-        : null,
+    linkedInAuthUri: enabled ? '/auth/linkedin?' + query : null,
     retry: searchParams.has('linkedin'),
   };
 }
@@ -87,9 +98,9 @@ export async function loader({ request }: LoaderFunctionArgs) {
 export async function action({ request }: ActionFunctionArgs) {
   if (!(await isFeatureFlagEnabled('family_application')))
     throw new Response('Applications are closed.', { status: 403 });
-  const applicantType = ApplicantType.safeParse(
-    new URL(request.url).searchParams.get('type')
-  );
+  const { searchParams } = new URL(request.url);
+  const applicantType = ApplicantType.safeParse(searchParams.get('type'));
+
   if (!applicantType.success)
     throw new Response('Choose Student or Professional.', { status: 400 });
   const session = await getSession(request);
@@ -106,37 +117,33 @@ export async function action({ request }: ActionFunctionArgs) {
 
   const form = await request.formData();
 
-  const { searchParams } = new URL(request.url);
-
-  // The referral ID is passed as a query parameter, and it must be present
-  // when the user submits the form in order to be processed correctly.
-  const referralId = searchParams.get('r');
-
-  if (referralId) {
-    form.set('referralId', referralId);
-  }
-
   form.set('firstName', linkedInInfo.firstName);
   form.set('lastName', linkedInInfo.lastName);
 
   const result = ApplyInput.safeParse({
     ...Object.fromEntries(form),
     applicantType: applicantType.data,
+    referralId: applicationReferral(searchParams),
     otherDemographics: form.getAll('otherDemographics'),
   });
+
   if (!result.success) {
     const errors: Partial<
       Record<keyof z.input<typeof ApplicationFields>, string>
     > = {};
+
     for (const issue of result.error.issues) {
       const key = issue.path[0] as keyof typeof errors;
+
       errors[key] ??= issue.message;
     }
+
     return data(
       { error: 'Please fix the issues above.', errors },
       { status: 400 }
     );
   }
+
   try {
     await apply(result.data);
 
@@ -209,12 +216,15 @@ function ApplicationForm() {
   const { email, type } = useLoaderData<typeof loader>();
   const lookup = useFetcher<typeof universityLoader>();
   const [domain, setDomain] = useState('');
+
   function checkDomain(value: string) {
     const host = value.trim().toLowerCase().split('@')[1] || '';
+
     setDomain(host);
     if (host)
       lookup.load('/university-domain?domain=' + encodeURIComponent(host));
   }
+
   const { error, errors } =
     getErrors<Partial<Record<keyof z.input<typeof ApplicationFields>, string>>>(
       useActionData<typeof action>()

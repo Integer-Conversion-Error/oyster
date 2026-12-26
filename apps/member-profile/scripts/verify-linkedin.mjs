@@ -1,5 +1,6 @@
 // Run as a separate process with bun apps/member-profile/scripts/verify-linkedin.mjs.
-// Exercise both real route loaders and the production cookie path. No live credentials or requests.
+// Exercise the real loaders, application action and production cookie settings.
+// All provider requests, referral reads and application writes are mocked.
 import { mock } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import assert from 'node:assert/strict';
@@ -29,16 +30,26 @@ Object.assign(process.env, {
   POSTMARK_API_TOKEN: 'fixture',
 });
 let open = true;
+const referralId = 'test&code=literal';
+let referralReads = 0;
+const submissions = [];
 mock.module('@oyster/core/member-profile/server', () => ({
   getMemberById: assert.fail,
   isFeatureFlagEnabled: async (name) => open && name === 'family_application',
 }));
-mock.module('@oyster/core/applications', () => ({ apply: assert.fail }));
+mock.module('@oyster/core/applications', () => ({
+  apply: async (input) => submissions.push(input),
+}));
 mock.module('@oyster/core/referrals', () => ({
-  getReferral: async () => undefined,
+  getReferral: async ({ where }) => {
+    assert.deepEqual(where, { id: referralId, status: 'sent' });
+    referralReads++;
+    return { email: 'referred@example.org' };
+  },
 }));
 
 let exchanges = 0;
+let providerEmail;
 const { privateKey, publicKey } = await generateKeyPair('RS256');
 const key = await exportJWK(publicKey);
 globalThis.fetch = async (input, options) => {
@@ -68,8 +79,7 @@ globalThis.fetch = async (input, options) => {
         sub: 'fixture-person',
         given_name: 'Ada',
         family_name: 'Test',
-        email: 'pilot@example.org',
-        email_verified: true,
+        ...providerEmail,
       });
     default:
       assert.fail('Unexpected network call');
@@ -77,7 +87,7 @@ globalThis.fetch = async (input, options) => {
 };
 
 const { loader: auth } = await import('../app/routes/auth.linkedin');
-const { loader: applyPage } = await import(
+const { action: submit, loader: applyPage } = await import(
   '../app/routes/_public.apply._index'
 );
 const { commitSession, getSession } = await import(
@@ -100,18 +110,105 @@ function readCookie(response) {
   return header.split(';')[0];
 }
 
-for (const type of ['student', 'professional']) {
-  const referral = 'test&code=literal';
-  const page = await applyPage(
-    request('/apply?' + new URLSearchParams({ type, r: referral }))
-  );
-  const start = page.linkedInAuthUri;
-  assert.equal(page.isLinkedInAuthenticated, false);
+async function verifySubmission(type, location, cookie, referral) {
+  const before = submissions.length;
+  const form = new URLSearchParams({
+    firstName: 'Ignored',
+    lastName: 'Ignored',
+    referralId: 'ignored-body-value',
+    email: 'applicant@example.org',
+    linkedInUrl: 'https://www.linkedin.com/in/fixture',
+    gender: 'prefer_not_to_say',
+    otherDemographics: 'prefer_not_to_say',
+    contribution: 'Share advice.',
+    goals: 'Meet peers.',
+    codeOfConduct: '1',
+    position: 'Designer',
+    ...(type === 'student'
+      ? { studentPath: 'internship', organization: 'Example' }
+      : {}),
+  });
+  const post = (sessionCookie) =>
+    submit({
+      request: new Request(location, {
+        method: 'POST',
+        headers: { Cookie: sessionCookie },
+        body: form,
+      }),
+    });
+
+  // Closure takes effect even if a previously authenticated form is open.
   open = false;
-  assert.equal((await auth(request(start))).headers.get('Location'), '/apply');
+  const reads = referralReads;
+  const closed = await applyPage(request(location, cookie));
+  assert.equal(closed.email, undefined);
+  assert.equal(closed.isLinkedInAuthenticated, false);
+  assert.equal(closed.linkedInAuthUri, null);
+  assert.equal(referralReads, reads);
+  await assert.rejects(post(cookie), (error) => error.status === 403);
   open = true;
 
-  for (const scenario of ['cancel', 'expired', 'mismatch', 'success']) {
+  const session = await getSession(request(location, cookie).request);
+  session.set('linkedinIdentity', {
+    ...session.get('linkedinIdentity'),
+    expires: Date.now() - 1,
+  });
+  const expired = (await commitSession(session)).split(';')[0];
+  assert.equal((await post(expired)).init.status, 401);
+  const retry = await applyPage(request(location, expired));
+  assert.equal(retry.isLinkedInAuthenticated, false);
+  assert.equal(retry.email, undefined);
+  assert.equal(referralReads, reads);
+  assert.equal(submissions.length, before);
+
+  const response = await post(cookie);
+  assert.equal(response.headers.get('Location'), '/apply/thank-you');
+  assert.equal(submissions.length, before + 1);
+  const saved = submissions.at(-1);
+  assert.equal(saved.firstName, 'Ada');
+  assert.equal(saved.lastName, 'Test');
+  assert.equal(saved.applicantType, type);
+  assert.equal(saved.referralId, referral);
+  assert.equal(saved.email, 'applicant@example.org');
+  const after = await getSession(
+    request(location, readCookie(response)).request
+  );
+  assert.equal(after.has('linkedinIdentity'), false);
+  assert.equal(after.get('email'), saved.email);
+}
+
+for (const type of ['student', 'professional']) {
+  for (const scenario of [
+    'cancel',
+    'expired',
+    'mismatch',
+    'closed',
+    'success',
+    'no-email',
+    'referral',
+  ]) {
+    const referral = ['success', 'no-email'].includes(scenario)
+      ? undefined
+      : referralId;
+    providerEmail =
+      scenario === 'no-email'
+        ? {}
+        : { email: 'pilot@example.org', email_verified: true };
+    const route = referral ? { type, r: referral } : { type };
+    const reads = referralReads;
+    const page = await applyPage(
+      request('/apply?' + new URLSearchParams(route))
+    );
+    const start = page.linkedInAuthUri;
+    assert.equal(page.isLinkedInAuthenticated, false);
+    assert.equal(page.email, undefined);
+    assert.equal(referralReads, reads);
+    open = false;
+    assert.equal(
+      (await auth(request(start))).headers.get('Location'),
+      '/apply'
+    );
+    open = true;
     const before = exchanges;
     const redirect = await auth(request(start));
     assert.equal(redirect.status, 302);
@@ -123,6 +220,7 @@ for (const type of ['student', 'professional']) {
       'openid profile email'
     );
     assert.equal(authorization.searchParams.has('client_secret'), false);
+    assert.equal(authorization.searchParams.has('r'), false);
     const params = new URLSearchParams({
       state: authorization.searchParams.get('state'),
       code: 'fixture-code',
@@ -142,16 +240,23 @@ for (const type of ['student', 'professional']) {
     }
     if (scenario === 'mismatch') params.set('state', 'other-flow');
 
+    open = scenario !== 'closed';
     const response = await auth(request(callback + '?' + params, cookie));
+    open = true;
     assert.equal(response.status, 302);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal(response.headers.get('Referrer-Policy'), 'no-referrer');
     const location = new URL(response.headers.get('Location'), origin);
     assert.equal(location.origin + location.pathname, origin + '/apply');
-    const success = scenario === 'success';
+    if (scenario === 'closed') {
+      assert.equal(location.search, '');
+      assert.equal(exchanges, before);
+      console.log(type, scenario, 'passed');
+      continue;
+    }
+    const success = ['success', 'no-email', 'referral'].includes(scenario);
     assert.deepEqual(Object.fromEntries(location.searchParams), {
-      type,
-      r: referral,
+      ...route,
       ...(success ? {} : { linkedin: 'retry' }),
     });
     const next = request(location, readCookie(response));
@@ -162,10 +267,18 @@ for (const type of ['student', 'professional']) {
     assert.equal(result.retry, !success);
     assert.equal(
       result.email,
-      success && type === 'professional' ? 'pilot@example.org' : undefined
+      scenario === 'referral'
+        ? 'referred@example.org'
+        : scenario === 'success' && type === 'professional'
+          ? 'pilot@example.org'
+          : undefined
     );
+    assert.equal(referralReads - reads, scenario === 'referral' ? 1 : 0);
     assert.equal(result.linkedInAuthUri, start);
     assert.equal(exchanges - before, success ? 1 : 0);
+    if (success) {
+      await verifySubmission(type, location, readCookie(response), referral);
+    }
     console.log(type, scenario, 'passed');
   }
 }

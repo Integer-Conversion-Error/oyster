@@ -14,22 +14,25 @@ import { commitSession, getSession } from '@/shared/session.server';
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const { LINKEDIN_CLIENT_ID: clientId, LINKEDIN_CLIENT_SECRET: secret } = ENV;
+  const headers = {
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+  };
 
   if (
     !clientId ||
     !secret ||
     !(await isFeatureFlagEnabled('family_application'))
   )
-    return redirect('/apply');
+    return redirect('/apply', { headers });
   const callback = new URL('/auth/linkedin', ENV.STUDENT_PROFILE_URL).href;
   const session = await getSession(request);
   const params = new URL(request.url).searchParams;
   const send = async (to: string) =>
     redirect(to, {
       headers: {
+        ...headers,
         'Set-Cookie': await commitSession(session),
-        'Cache-Control': 'no-store',
-        'Referrer-Policy': 'no-referrer',
       },
     });
 
@@ -42,7 +45,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
       !['student', 'professional'].includes(params.get('type') || '') ||
       (params.get('r')?.length ?? 0) > 128
     )
-      return redirect('/apply');
+      return redirect('/apply', { headers });
     const { flow, url } = beginFlow(params, clientId, callback);
 
     session.unset('linkedinIdentity');
