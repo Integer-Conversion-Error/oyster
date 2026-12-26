@@ -9,14 +9,20 @@ import {
   type VerifyOneTimeCodeInput,
 } from '../authentication.types';
 
-export async function verifyOneTimeCode({ id, value }: VerifyOneTimeCodeInput) {
+export async function verifyOneTimeCode(
+  { id, value }: VerifyOneTimeCodeInput,
+  expectedPurpose?: OneTimeCodePurpose
+) {
   const oneTimeCode = await db
     .selectFrom('oneTimeCodes')
     .select(['adminId', 'purpose', 'studentId', 'value'])
     .where('id', '=', id)
     .executeTakeFirst();
 
-  if (!oneTimeCode) {
+  if (
+    !oneTimeCode ||
+    (expectedPurpose && oneTimeCode.purpose !== expectedPurpose)
+  ) {
     throw new Error('There was no one-time code found. Please start over.');
   }
 

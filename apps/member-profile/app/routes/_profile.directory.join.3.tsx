@@ -44,7 +44,7 @@ const UpdateSocialsInformation = z.object({
   calendlyUrl: nullableField(Student.shape.calendlyUrl),
   githubUrl: nullableField(Student.shape.githubUrl),
   instagramHandle: nullableField(Student.shape.instagramHandle),
-  linkedInUrl: Student.shape.linkedInUrl,
+  linkedInUrl: nullableField(Student.shape.linkedInUrl.nullable()),
   personalWebsiteUrl: nullableField(Student.shape.personalWebsiteUrl),
   twitterHandle: nullableField(Student.shape.twitterHandle),
 });
@@ -78,7 +78,6 @@ export default function UpdateSocialsInformationForm() {
         error={errors.linkedInUrl}
         label="LinkedIn URL"
         name={keys.linkedInUrl}
-        required
       />
       <InputField
         defaultValue={student.instagramHandle || undefined}

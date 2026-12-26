@@ -1,239 +1,104 @@
-import { type PropsWithChildren } from 'react';
-import { ArrowLeft, ArrowRight, Check } from 'react-feather';
+import { ArrowRight } from 'react-feather';
 import {
-  Link,
+  type ActionFunctionArgs,
+  data,
+  Form,
   type LoaderFunctionArgs,
-  Outlet,
   redirect,
-  useLocation,
+  useActionData,
+  useLoaderData,
 } from 'react-router';
 
 import { db } from '@oyster/db';
-import { Button, cx, Public, Text, type TextProps } from '@oyster/ui';
+import { MemberStatus } from '@oyster/types';
+import { Button, ErrorMessage, Public, Text } from '@oyster/ui';
 
 import { ONBOARDING_FLOW_LAUNCH_DATE, Route } from '@/shared/constants';
-import {
-  commitSession,
-  ensureUserAuthenticated,
-  SESSION,
-  user,
-} from '@/shared/session.server';
+import { ENV } from '@/shared/constants.server';
+import { ensureUserAuthenticated, user } from '@/shared/session.server';
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const session = await ensureUserAuthenticated(request, {
-    message:
-      'Welcome to TurkStack! Please log in using the email you applied with to finish filling out your profile.',
+    message: 'Welcome to TurkStack! Sign in with the email you applied with.',
   });
 
   const member = await db
     .selectFrom('students')
-    .select(['acceptedAt', 'onboardedAt'])
+    .select(['acceptedAt', 'firstName', 'onboardedAt'])
     .where('id', '=', user(session))
     .executeTakeFirstOrThrow();
 
   if (member.onboardedAt || member.acceptedAt < ONBOARDING_FLOW_LAUNCH_DATE) {
-    const to = session.get(SESSION.REDIRECT_URL) || Route['/home'];
-
-    throw redirect(to, {
-      headers: {
-        'Set-Cookie': await commitSession(session),
-      },
-    });
+    return redirect(Route['/home']);
   }
 
-  return null;
+  return { firstName: member.firstName };
 }
 
-export default function OnboardingLayout() {
+export async function action({ request }: ActionFunctionArgs) {
+  const session = await ensureUserAuthenticated(request);
+
+  if (request.method !== 'POST') throw new Response(null, { status: 405 });
+  if (
+    request.headers.get('Origin') !== new URL(ENV.STUDENT_PROFILE_URL).origin
+  ) {
+    throw new Response(null, { status: 403 });
+  }
+
+  // The member has already proved inbox access by signing in. Check that the
+  // account still has a sign-in address. Never take identity from this form.
+  const memberId = user(session);
+  const email = await db
+    .selectFrom('studentEmails')
+    .select('email')
+    .where('studentId', '=', memberId)
+    .where('deletedAt', 'is', null)
+    .executeTakeFirst();
+
+  if (!email) {
+    return data(
+      {
+        error:
+          'No email is linked to your account. Please contact hello@turkstack.org.',
+      },
+      { status: 400 }
+    );
+  }
+
+  const completed = await db
+    .updateTable('students')
+    .set({ onboardedAt: new Date() })
+    .where('id', '=', memberId)
+    .where('status', '=', MemberStatus.ACTIVE)
+    .where('acceptedAt', '>=', ONBOARDING_FLOW_LAUNCH_DATE)
+    .where('onboardedAt', 'is', null)
+    .returning('id')
+    .executeTakeFirst();
+
+  return redirect(completed ? `${Route['/home']}?new=1` : Route['/home']);
+}
+
+export default function OnboardingPage() {
+  const { firstName } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
+
   return (
     <Public.Layout>
-      <Public.Content layout="lg">
-        <ProgressBar />
-        <Outlet />
+      <Public.Content>
+        <Text variant="2xl" weight="500">
+          Welcome to TurkStack, {firstName}! 🎉
+        </Text>
+        <Text color="gray-500">
+          Your membership is ready. You can add a city, a backup email and other
+          details in Profile whenever you like.
+        </Text>
+        <Form method="post">
+          <ErrorMessage>{result?.error}</ErrorMessage>
+          <Button.Submit fill>
+            Go to dashboard <ArrowRight className="size-5" />
+          </Button.Submit>
+        </Form>
       </Public.Content>
     </Public.Layout>
   );
-}
-
-// Progress Bar
-
-function ProgressBar() {
-  const { pathname } = useLocation();
-
-  if (pathname === Route['/onboarding']) {
-    return null;
-  }
-
-  return (
-    <div className="mx-auto my-4 grid w-full grid-cols-5 items-center sm:px-4">
-      <ProgressBarStep step="1" />
-      <ProgressBarLine step="2" />
-      <ProgressBarStep step="2" />
-      <ProgressBarLine step="3" />
-      <ProgressBarStep step="3" />
-    </div>
-  );
-}
-
-type ProgressStep = '1' | '2' | '3';
-
-type ProgressBarStepProps = {
-  step: ProgressStep;
-};
-
-function ProgressBarStep({ step }: ProgressBarStepProps) {
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <ProgressBarStepCircle step={step} />
-      <ProgressBarStepLabel step={step} />
-    </div>
-  );
-}
-
-function ProgressBarStepCircle({ step }: ProgressBarStepProps) {
-  const status = useStepStatus(step);
-
-  return (
-    <p
-      className={cx(
-        'flex h-8 w-8 items-center justify-center rounded-full border-2',
-        status === 'active' || status === 'completed'
-          ? 'border-primary bg-primary text-white'
-          : 'border-gray-200 text-gray-500'
-      )}
-    >
-      {status === 'completed' ? <Check size={20} /> : parseInt(step)}
-    </p>
-  );
-}
-
-const STEP_TO_ROUTE_MAP: Record<ProgressStep, string> = {
-  '1': Route['/onboarding/general'],
-  '2': Route['/onboarding/emails'],
-  '3': Route['/onboarding/community'],
-};
-
-const STEP_LABEL_MAP: Record<ProgressStep, string> = {
-  '1': 'General',
-  '2': 'Email',
-  '3': 'Community',
-};
-
-function ProgressBarStepLabel({ step }: ProgressBarStepProps) {
-  const status = useStepStatus(step);
-
-  const label = STEP_LABEL_MAP[step];
-  const route = STEP_TO_ROUTE_MAP[step];
-
-  return (
-    <Text variant="xs">
-      {status === 'completed' ? <Link to={route}>{label}</Link> : label}
-    </Text>
-  );
-}
-
-type ProgressBarLineProps = {
-  step: ProgressStep;
-};
-
-function ProgressBarLine({ step }: ProgressBarLineProps) {
-  const status = useStepStatus(step);
-
-  return (
-    <div
-      className={cx(
-        '-mt-7 h-[2px] w-full',
-        'transition-colors duration-500',
-        status === 'active' || status === 'completed'
-          ? 'bg-primary'
-          : 'bg-gray-200'
-      )}
-    />
-  );
-}
-
-// Use Step Status
-
-const ROUTE_TO_STEP_MAP: Record<string, ProgressStep> = {
-  [Route['/onboarding/general']]: '1',
-  [Route['/onboarding/emails']]: '2',
-  [Route['/onboarding/emails/verify']]: '2',
-  [Route['/onboarding/community']]: '3',
-};
-
-type StepStatus = 'active' | 'completed' | 'inactive';
-
-/**
- * Returns the status of the step based on the current pathname.
- *
- * @param step - The step to check the status of.
- * @returns The status of the step.
- */
-function useStepStatus(step: ProgressStep): StepStatus {
-  const { pathname } = useLocation();
-
-  const activeStep = ROUTE_TO_STEP_MAP[pathname];
-
-  if (step === activeStep) {
-    return 'active';
-  }
-
-  if (step < activeStep) {
-    return 'completed';
-  }
-
-  return 'inactive';
-}
-
-// Reusable Components
-
-type BackButtonProps = {
-  to:
-    | (typeof Route)['/onboarding']
-    | (typeof Route)['/onboarding/community']
-    | (typeof Route)['/onboarding/emails']
-    | (typeof Route)['/onboarding/emails/verify']
-    | (typeof Route)['/onboarding/general'];
-};
-
-export function OnboardingBackButton({ to }: BackButtonProps) {
-  return (
-    <Button.Slot variant="secondary">
-      <Link to={to}>
-        <ArrowLeft className="size-5" /> Back
-      </Link>
-    </Button.Slot>
-  );
-}
-
-export function OnboardingButtonGroup({ children }: PropsWithChildren) {
-  return (
-    <div className="mt-4">
-      <Button.Group spacing="between">{children}</Button.Group>
-    </div>
-  );
-}
-
-type ContinueButtonProps = {
-  disabled?: boolean;
-  label?: string;
-};
-
-export function OnboardingContinueButton({
-  disabled,
-  label = 'Continue',
-}: ContinueButtonProps) {
-  return (
-    <Button.Submit disabled={disabled}>
-      {label} <ArrowRight className="size-5" />
-    </Button.Submit>
-  );
-}
-
-export function OnboardingSectionDescription(props: TextProps) {
-  return <Text color="gray-500" {...props} />;
-}
-
-export function OnboardingSectionTitle(props: TextProps) {
-  return <Text variant="xl" {...props} />;
 }

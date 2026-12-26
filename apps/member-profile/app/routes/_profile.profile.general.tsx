@@ -10,7 +10,7 @@ import { type z } from 'zod';
 
 import { updateMember } from '@oyster/core/member-profile/server';
 import { track } from '@oyster/core/mixpanel';
-import { Student } from '@oyster/types';
+import { nullableField, Student } from '@oyster/types';
 import {
   Button,
   Divider,
@@ -28,8 +28,10 @@ import {
 } from '@/shared/components/profile';
 import {
   CurrentLocationField,
+  locationFields,
   PreferredNameField,
 } from '@/shared/components/profile.general';
+import { ENV } from '@/shared/constants.server';
 import { getMember } from '@/shared/queries/index';
 import {
   commitSession,
@@ -65,20 +67,19 @@ export async function loader({ request }: LoaderFunctionArgs) {
   });
 
   return {
+    autocomplete: !!ENV.GOOGLE_MAPS_API_KEY,
     student,
   };
 }
 
 const UpdateGeneralInformation = Student.pick({
   firstName: true,
-  headline: true,
   lastName: true,
   preferredName: true,
   phoneNumber: true,
 }).extend({
-  currentLocation: Student.shape.currentLocation.unwrap(),
-  currentLocationLatitude: Student.shape.currentLocationLatitude.unwrap(),
-  currentLocationLongitude: Student.shape.currentLocationLongitude.unwrap(),
+  headline: nullableField(Student.shape.headline),
+  ...locationFields,
 });
 
 type UpdateGeneralInformation = z.infer<typeof UpdateGeneralInformation>;
@@ -112,7 +113,7 @@ const keys = UpdateGeneralInformation.keyof().enum;
 
 export default function UpdateGeneralInformationSection() {
   const { errors } = getErrors(useActionData<typeof action>());
-  const { student } = useLoaderData<typeof loader>();
+  const { autocomplete, student } = useLoaderData<typeof loader>();
 
   return (
     <ProfileSection>
@@ -152,12 +153,12 @@ export default function UpdateGeneralInformationSection() {
           label="Headline"
           name={keys.headline}
           placeholder="Incoming SWE Intern @ Google | Cornell '26"
-          required
         />
 
         <Divider />
 
         <CurrentLocationField
+          autocomplete={autocomplete}
           defaultLatitude={student.currentLocationCoordinates?.y}
           defaultLongitude={student.currentLocationCoordinates?.x}
           defaultValue={student.currentLocation || undefined}

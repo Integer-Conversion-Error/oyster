@@ -137,7 +137,6 @@ export const communityFields = {
         .max(60)
         .regex(/^[\p{L}\p{M}][\p{L}\p{M} .’'()-]*$/u)
     )
-    .min(1, 'Select or enter at least one language.')
     .max(30)
     .transform((values) =>
       Array.from(

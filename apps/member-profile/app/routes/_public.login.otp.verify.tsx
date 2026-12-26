@@ -62,10 +62,10 @@ export async function action({ request }: ActionFunctionArgs) {
   }
 
   try {
-    const { userId } = await verifyOneTimeCode({
-      id: oneTimeCodeId,
-      value: result.data.value,
-    });
+    const { userId } = await verifyOneTimeCode(
+      { id: oneTimeCodeId, value: result.data.value },
+      'student_login'
+    );
 
     const session = await getSession(request);
 
